@@ -22,7 +22,7 @@ interface AdminUsersTabProps {
   onDataChange?: () => void;
 }
 
-type UserFilter = 'all' | 'pending' | 'active' | 'inactive' | 'banned';
+type UserFilter = 'all' | 'pending' | 'rejected' | 'active' | 'inactive' | 'banned';
 
 export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProps) {
   const [users, setUsers] = useState<AppUser[]>([]);
@@ -167,9 +167,15 @@ export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProp
     (u) => u.role !== 'admin' && u.approval_status === 'pending'
   ).length;
 
+  const rejectedCount = users.filter(
+    (u) => u.role !== 'admin' && u.approval_status === 'rejected'
+  ).length;
+
   const filteredUsers = users.filter((u) => {
     if (filter === 'pending')
       return u.role !== 'admin' && u.approval_status === 'pending';
+    if (filter === 'rejected')
+      return u.role !== 'admin' && u.approval_status === 'rejected';
     if (filter === 'active')
       return !u.is_banned && u.is_active && (u.role === 'admin' || isSubActive(u));
     if (filter === 'inactive') return !u.is_active;
@@ -180,6 +186,7 @@ export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProp
   const filterChips: { id: UserFilter; label: string; count?: number }[] = [
     { id: 'all', label: 'Barchasi', count: users.length },
     { id: 'pending', label: 'Kutilmoqda', count: pendingCount },
+    { id: 'rejected', label: 'Rad etilganlar', count: rejectedCount },
     { id: 'active', label: 'Faol' },
     { id: 'inactive', label: 'Nofaol' },
     { id: 'banned', label: 'Bloklangan' },
