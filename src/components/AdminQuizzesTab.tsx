@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import * as XLSX from 'xlsx';
 import {
   Plus,
   Trash2,
@@ -13,6 +14,9 @@ import {
   HelpCircle,
   Pencil,
   BookOpen,
+  FileSpreadsheet,
+  Share2,
+  Check,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import type { Question, Quiz } from '@/types';
@@ -45,6 +49,19 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
   const [questions, setQuestions] = useState<DraftQuestion[]>([
     { question_text: '', options: ['', '', '', ''], correct_option_index: 0 },
   ]);
+
+  // Excel import state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importedQuestions, setImportedQuestions] = useState<DraftQuestion[]>([]);
+  const [importTitle, setImportTitle] = useState('');
+  const [importDesc, setImportDesc] = useState('');
+  const [importTimeLimit, setImportTimeLimit] = useState('');
+  const [importPassingScore, setImportPassingScore] = useState('60');
+  const [importPublished, setImportPublished] = useState(true);
+  const [chunkSizeInput, setChunkSizeInput] = useState('50');
+  const [importing, setImporting] = useState(false);
+  const [copiedQuizId, setCopiedQuizId] = useState<string | null>(null);
 
   const loadQuizzes = useCallback(async () => {
     setLoading(true);
@@ -274,21 +291,199 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
     }
   };
 
+  const handleExcelFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const firstSheetName = wb.SheetNames[0];
+      if (!firstSheetName) {
+        setError('Excel faylda varaq topilmadi.');
+        return;
+      }
+      const sheet = wb.Sheets[firstSheetName];
+      const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+        header: 1,
+        defval: '',
+      });
+
+      if (rows.length === 0) {
+        setError('Excel fayl boʼsh.');
+        return;
+      }
+
+      // Detect layout:
+      // 6-col format: [№, Savol matni, A, B, C, D]
+      // 5-col format: [Savol matni, A, B, C, D]
+      const firstRow = rows[0].map((c) => String(c ?? '').trim().toLowerCase());
+      const hasHeader =
+        firstRow.some((c) => c.includes('savol')) ||
+        firstRow[0] === '№' ||
+        firstRow[0] === 'no' ||
+        firstRow[0] === '#';
+
+      let hasIndexCol = false;
+      if (hasHeader) {
+        hasIndexCol =
+          firstRow[0] === '№' ||
+          firstRow[0] === 'no' ||
+          firstRow[0] === '#' ||
+          firstRow[1]?.includes('savol');
+      } else {
+        // Check if col 0 is numeric index and col 1 is question text
+        hasIndexCol = /^\d+$/.test(String(rows[0][0] ?? '').trim()) && rows[0].length >= 5;
+      }
+
+      const startIdx = hasHeader ? 1 : 0;
+      const parsed: DraftQuestion[] = [];
+
+      for (let i = startIdx; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.length === 0) continue;
+
+        const qCol = hasIndexCol ? 1 : 0;
+        const qText = String(row[qCol] ?? '').trim();
+        const opts = [
+          String(row[qCol + 1] ?? '').trim(),
+          String(row[qCol + 2] ?? '').trim(),
+          String(row[qCol + 3] ?? '').trim(),
+          String(row[qCol + 4] ?? '').trim(),
+        ].filter((o) => o.length > 0);
+
+        if (!qText || opts.length < 2) continue;
+
+        parsed.push({
+          question_text: qText,
+          options: opts,
+          correct_option_index: 0, // A varianti standart to'g'ri javob
+        });
+      }
+
+      if (parsed.length === 0) {
+        setError(
+          'Fayldan savollar topilmadi. Format: № | Savol matni | A | B | C | D'
+        );
+        return;
+      }
+
+      const baseName = file.name.replace(/\.(xlsx|xls|csv)$/i, '');
+      setImportedQuestions(parsed);
+      setImportTitle(baseName);
+      setImportDesc('');
+      setImportTimeLimit('');
+      setImportPassingScore('60');
+      setImportPublished(true);
+      setChunkSizeInput(String(parsed.length > 50 ? 50 : parsed.length));
+      setShowImportModal(true);
+    } catch {
+      setError('Excel faylni oʼqishda xatolik yuz berdi.');
+    }
+  };
+
+  const handleImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (importedQuestions.length === 0) return;
+
+    const perQuiz = Math.max(
+      1,
+      Math.min(
+        importedQuestions.length,
+        Number(chunkSizeInput) || importedQuestions.length
+      )
+    );
+
+    const chunks: DraftQuestion[][] = [];
+    for (let i = 0; i < importedQuestions.length; i += perQuiz) {
+      chunks.push(importedQuestions.slice(i, i + perQuiz));
+    }
+
+    setImporting(true);
+    setError(null);
+    try {
+      const base = importTitle.trim() || 'Import test';
+      for (let idx = 0; idx < chunks.length; idx++) {
+        const chunkTitle =
+          chunks.length === 1 ? base : `${base} (${idx + 1}-qism)`;
+        await apiFetch('/api/admin/quizzes', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: chunkTitle,
+            description: importDesc.trim(),
+            time_limit_minutes: importTimeLimit
+              ? Number(importTimeLimit)
+              : null,
+            passing_score: importPassingScore
+              ? Number(importPassingScore)
+              : 60,
+            is_published: importPublished,
+            questions: chunks[idx],
+          }),
+        });
+      }
+
+      setShowImportModal(false);
+      setImportedQuestions([]);
+      await loadQuizzes();
+      onDataChange?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Import qilishda xatolik');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleShareQuiz = async (quizId: string) => {
+    const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
+    const shareUrl = botUsername
+      ? `https://t.me/${botUsername}?start=quiz_${quizId}`
+      : `${window.location.origin}?quizId=${quizId}`;
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedQuizId(quizId);
+      setTimeout(() => {
+        setCopiedQuizId((curr) => (curr === quizId ? null : curr));
+      }, 2000);
+    } catch {
+      window.prompt('Test havolasini nusxalang:', shareUrl);
+    }
+  };
+
   return (
     <div className="space-y-4 pb-24">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h2 className="text-base font-bold">Testlar boshqaruvi</h2>
           <p className="text-xs text-slate-500">
             Jami {quizzes.length} ta test
           </p>
         </div>
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2.5 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" /> Yangi test
-        </button>
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            onChange={handleExcelFile}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3.5 py-2.5 text-xs font-bold hover:bg-emerald-500/20 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4" /> Excel import
+          </button>
+          <button
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2.5 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> Yangi test
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -352,6 +547,24 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  onClick={() => handleShareQuiz(q.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    copiedQuizId === q.id
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                      : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20'
+                  }`}
+                >
+                  {copiedQuizId === q.id ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" /> Nusxalandi!
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-3.5 h-3.5" /> Ulashish
+                    </>
+                  )}
+                </button>
                 <button
                   disabled={loadingEdit}
                   onClick={() => openEditModal(q.id)}
@@ -552,6 +765,176 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                 {editingQuizId ? 'Oʼzgarishlarni saqlash' : 'Testni saqlash'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Excel Import Modal */}
+      {showImportModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between sticky top-0 bg-white dark:bg-slate-900 pb-3 border-b border-slate-100 dark:border-slate-800 z-10">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
+                <h3 className="font-bold text-base">Excelʼdan test import qilish</h3>
+              </div>
+              <button
+                onClick={() => setShowImportModal(false)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 text-xs text-emerald-700 dark:text-emerald-300 space-y-1">
+              <p className="font-bold">
+                Ushbu faylda jami {importedQuestions.length} ta test savollari bor.
+              </p>
+              <p className="opacity-85">
+                Barcha savollarda <b>A varianti</b> toʼgʼri javob sifatida saqlanadi (keyin «Tahrirlash» orqali oʼzgartirishingiz mumkin).
+              </p>
+            </div>
+
+            <form onSubmit={handleImportSubmit} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold">Test nomi *</label>
+                <input
+                  required
+                  value={importTitle}
+                  onChange={(e) => setImportTitle(e.target.value)}
+                  placeholder="Masalan: Pediatriya testlari"
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-semibold">
+                  Testlarga taqsimlash (nechta savoldan boʼlinsin?)
+                </label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[
+                    { label: 'Barchasi', val: importedQuestions.length },
+                    { label: '30 tadan', val: 30 },
+                    { label: '50 tadan', val: 50 },
+                    { label: '100 tadan', val: 100 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() =>
+                        setChunkSizeInput(
+                          String(Math.min(preset.val, importedQuestions.length))
+                        )
+                      }
+                      className={`rounded-xl py-2 text-xs font-bold border transition cursor-pointer ${
+                        Number(chunkSizeInput) ===
+                        Math.min(preset.val, importedQuestions.length)
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-500 shrink-0">
+                    Har bir testda savollar soni:
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={importedQuestions.length}
+                    value={chunkSizeInput}
+                    onChange={(e) => setChunkSizeInput(e.target.value)}
+                    className="w-24 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-sm font-bold outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                {/* Live chunk preview */}
+                {(() => {
+                  const per = Math.max(
+                    1,
+                    Math.min(
+                      importedQuestions.length,
+                      Number(chunkSizeInput) || importedQuestions.length
+                    )
+                  );
+                  const totalParts = Math.ceil(importedQuestions.length / per);
+                  const lastPartCount =
+                    importedQuestions.length % per || per;
+                  return (
+                    <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
+                      {totalParts === 1
+                        ? `1 ta test yaratiladi (${importedQuestions.length} ta savol).`
+                        : `${totalParts} ta test yaratiladi: ${
+                            totalParts - 1
+                          } tasi ${per} tadan, oxirgisi ${lastPartCount} ta savoldan iborat.`}
+                    </p>
+                  );
+                })()}
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold">Tavsif</label>
+                <textarea
+                  rows={2}
+                  value={importDesc}
+                  onChange={(e) => setImportDesc(e.target.value)}
+                  placeholder="Ixtiyoriy izoh..."
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold">
+                    Umumiy vaqt (daqiqa)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={importTimeLimit}
+                    onChange={(e) => setImportTimeLimit(e.target.value)}
+                    placeholder="Masalan: 30"
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold">
+                    Oʼtish bali (0–100)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={importPassingScore}
+                    onChange={(e) => setImportPassingScore(e.target.value)}
+                    placeholder="60"
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={importPublished}
+                  onChange={(e) => setImportPublished(e.target.checked)}
+                  className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
+                />
+                Darhol nashr qilish (faol)
+              </label>
+
+              <button
+                type="submit"
+                disabled={importing}
+                className="w-full rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white py-3.5 text-sm font-bold shadow-md shadow-emerald-500/20 hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {importing && <Loader2 className="w-4 h-4 animate-spin" />}
+                Import qilish va yaratish
               </button>
             </form>
           </div>

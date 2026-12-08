@@ -403,18 +403,36 @@ export async function POST(req: Request) {
   }
 
   // 2B. /start or /test command in private chat
-  const text = (msg.text || '').trim().toLowerCase();
+  const rawText = (msg.text || '').trim();
+  const text = rawText.toLowerCase();
   if (
     text.startsWith('/start') ||
     text.startsWith('/test') ||
     text.startsWith('/quiz')
   ) {
+    const startPayload = rawText.split(/\s+/)[1] || '';
+    const targetQuizId = startPayload.startsWith('quiz_')
+      ? startPayload.slice(5)
+      : '';
+    const cleanAppUrl = appUrl ? appUrl.replace(/\/$/, '') : '';
+    const targetAppUrl =
+      cleanAppUrl && targetQuizId
+        ? `${cleanAppUrl}?quizId=${encodeURIComponent(targetQuizId)}`
+        : cleanAppUrl;
+
     if (isAdmin) {
       await sendTelegramMessage(
         botToken,
         msg.chat.id,
-        `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b> (Oʼqituvchi / Admin)!\n\nBoshqaruv panelini ochish uchun tugmani bosing:`,
-        appUrl ? buildMiniAppKeyboard(appUrl, '🛠 Admin Panelni ochish') : undefined
+        targetQuizId
+          ? `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b> (Oʼqituvchi / Admin)!\n\nTanlangan testni ochish uchun tugmani bosing:`
+          : `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b> (Oʼqituvchi / Admin)!\n\nBoshqaruv panelini ochish uchun tugmani bosing:`,
+        targetAppUrl
+          ? buildMiniAppKeyboard(
+              targetAppUrl,
+              targetQuizId ? '🚀 Testni ochish' : '🛠 Admin Panelni ochish'
+            )
+          : undefined
       );
       return NextResponse.json({ ok: true });
     }
@@ -447,8 +465,15 @@ export async function POST(req: Request) {
       await sendTelegramMessage(
         botToken,
         msg.chat.id,
-        `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b>!\n\nTestlarni ishlash uchun quyidagi tugmani bosing:`,
-        appUrl ? buildMiniAppKeyboard(appUrl, '📝 Testlarni ochish') : undefined
+        targetQuizId
+          ? `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b>!\n\nTanlangan testni boshlash uchun quyidagi tugmani bosing:`
+          : `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b>!\n\nTestlarni ishlash uchun quyidagi tugmani bosing:`,
+        targetAppUrl
+          ? buildMiniAppKeyboard(
+              targetAppUrl,
+              targetQuizId ? '🚀 Testni boshlash' : '📝 Testlarni ochish'
+            )
+          : undefined
       );
       return NextResponse.json({ ok: true });
     }

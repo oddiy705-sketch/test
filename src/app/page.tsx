@@ -148,6 +148,10 @@ export default function HomePage() {
       setIsLocalhost(host === 'localhost' || host === '127.0.0.1');
       setIsInsideTelegram(Boolean(getTelegramInitData()));
       setDevRoleState(getDevRole());
+      const qParam = new URLSearchParams(window.location.search).get('quizId');
+      if (qParam) {
+        setActiveQuizId(qParam);
+      }
       void loadAuth();
     }, 0);
 
