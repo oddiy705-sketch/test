@@ -52,6 +52,25 @@ interface SavedQuizProgress {
   answers: Record<string, number>;
   checkedMap: Record<string, CheckResponse>;
   secondsLeft: number | null;
+  optionOrders?: Record<string, number[]>;
+}
+
+function buildOptionOrders(
+  qs: Question[],
+  shuffle: boolean
+): Record<string, number[]> {
+  const orders: Record<string, number[]> = {};
+  for (const q of qs) {
+    const arr = q.options.map((_, i) => i);
+    if (shuffle) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    }
+    orders[q.id] = arr;
+  }
+  return orders;
 }
 
 export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
@@ -64,6 +83,7 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [checkedMap, setCheckedMap] = useState<Record<string, CheckResponse>>({});
+  const [optionOrders, setOptionOrders] = useState<Record<string, number[]>>({});
   const [result, setResult] = useState<SubmitResponse | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
@@ -109,8 +129,13 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
 
         if (foundSaved) {
           setResumePrompt(foundSaved);
-        } else if (data.quiz.time_limit_minutes) {
-          setSecondsLeft(data.quiz.time_limit_minutes * 60);
+        } else {
+          setOptionOrders(
+            buildOptionOrders(data.questions, Boolean(data.quiz.shuffle_options))
+          );
+          if (data.quiz.time_limit_minutes) {
+            setSecondsLeft(data.quiz.time_limit_minutes * 60);
+          }
         }
       } catch (err) {
         if (!active) return;
@@ -137,6 +162,7 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
         answers,
         checkedMap,
         secondsLeft,
+        optionOrders,
       };
       localStorage.setItem(storageKey, JSON.stringify(payload));
     } catch {
@@ -147,6 +173,7 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
     checkedMap,
     currentIndex,
     loading,
+    optionOrders,
     questions.length,
     result,
     resumePrompt,
@@ -337,6 +364,10 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
               onClick={() => {
                 setAnswers(resumePrompt.answers || {});
                 setCheckedMap(resumePrompt.checkedMap || {});
+                setOptionOrders(
+                  resumePrompt.optionOrders ||
+                    buildOptionOrders(questions, Boolean(quiz.shuffle_options))
+                );
                 setCurrentIndex(
                   Math.min(
                     Math.max(0, resumePrompt.currentIndex || 0),
@@ -364,6 +395,9 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
                 }
                 setAnswers({});
                 setCheckedMap({});
+                setOptionOrders(
+                  buildOptionOrders(questions, Boolean(quiz.shuffle_options))
+                );
                 setCurrentIndex(0);
                 setSecondsLeft(
                   quiz.time_limit_minutes ? quiz.time_limit_minutes * 60 : null
@@ -618,56 +652,60 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
         </h2>
 
         <div className="space-y-2.5">
-          {currentQ.options.map((opt, idx) => {
-            const isLocked = Boolean(currentCheck);
-            const isUserSelected = currentCheck?.selected_index === idx;
-            const isActualCorrect = currentCheck?.correct_index === idx;
+          {(optionOrders[currentQ.id] || currentQ.options.map((_, i) => i)).map(
+            (origIdx, displayIdx) => {
+              const opt = currentQ.options[origIdx];
+              if (opt === undefined) return null;
+              const isLocked = Boolean(currentCheck);
+              const isUserSelected = currentCheck?.selected_index === origIdx;
+              const isActualCorrect = currentCheck?.correct_index === origIdx;
 
-            let optionStyle =
-              'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60';
-            let badgeStyle =
-              'bg-slate-100 dark:bg-slate-800 text-slate-500';
+              let optionStyle =
+                'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60';
+              let badgeStyle =
+                'bg-slate-100 dark:bg-slate-800 text-slate-500';
 
-            if (currentCheck) {
-              if (isUserSelected && currentCheck.is_correct) {
-                // User picked the right answer -> Green
-                optionStyle =
-                  'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold';
-                badgeStyle = 'bg-emerald-600 text-white';
-              } else if (isUserSelected && !currentCheck.is_correct) {
-                // User picked the wrong answer -> Red
-                optionStyle =
-                  'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold';
-                badgeStyle = 'bg-rose-600 text-white';
-              } else if (!currentCheck.is_correct && isActualCorrect) {
-                // Actual correct answer when user was wrong -> Blue
-                optionStyle =
-                  'border-blue-500 bg-blue-500/15 text-blue-700 dark:text-blue-300 font-semibold';
-                badgeStyle = 'bg-blue-600 text-white';
-              } else {
-                optionStyle =
-                  'border-slate-200/60 dark:border-slate-800/60 opacity-60';
+              if (currentCheck) {
+                if (isUserSelected && currentCheck.is_correct) {
+                  // User picked the right answer -> Green
+                  optionStyle =
+                    'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold';
+                  badgeStyle = 'bg-emerald-600 text-white';
+                } else if (isUserSelected && !currentCheck.is_correct) {
+                  // User picked the wrong answer -> Red
+                  optionStyle =
+                    'border-rose-500 bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold';
+                  badgeStyle = 'bg-rose-600 text-white';
+                } else if (!currentCheck.is_correct && isActualCorrect) {
+                  // Actual correct answer when user was wrong -> Blue
+                  optionStyle =
+                    'border-blue-500 bg-blue-500/15 text-blue-700 dark:text-blue-300 font-semibold';
+                  badgeStyle = 'bg-blue-600 text-white';
+                } else {
+                  optionStyle =
+                    'border-slate-200/60 dark:border-slate-800/60 opacity-60';
+                }
               }
-            }
 
-            return (
-              <button
-                key={idx}
-                disabled={isLocked || checkingQId === currentQ.id}
-                onClick={() => handleSelectOption(currentQ, idx)}
-                className={`w-full text-left rounded-2xl border p-3.5 text-sm transition-all flex items-center gap-3 ${
-                  isLocked ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'
-                } ${optionStyle}`}
-              >
-                <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-xs font-bold transition ${badgeStyle}`}
+              return (
+                <button
+                  key={origIdx}
+                  disabled={isLocked || checkingQId === currentQ.id}
+                  onClick={() => handleSelectOption(currentQ, origIdx)}
+                  className={`w-full text-left rounded-2xl border p-3.5 text-sm transition-all flex items-center gap-3 ${
+                    isLocked ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'
+                  } ${optionStyle}`}
                 >
-                  {String.fromCharCode(65 + idx)}
-                </span>
-                <span className="leading-snug flex-1">{opt}</span>
-              </button>
-            );
-          })}
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-xs font-bold transition ${badgeStyle}`}
+                  >
+                    {String.fromCharCode(65 + displayIdx)}
+                  </span>
+                  <span className="leading-snug flex-1">{opt}</span>
+                </button>
+              );
+            }
+          )}
         </div>
       </div>
 

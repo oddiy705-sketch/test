@@ -39,6 +39,7 @@ export interface Quiz {
   description: string;
   time_limit_minutes: number | null;
   passing_score: number;
+  shuffle_options: boolean;
   is_published: boolean;
   created_by: string | null;
   created_at: string;

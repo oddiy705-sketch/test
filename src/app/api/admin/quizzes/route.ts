@@ -13,6 +13,7 @@ interface CreateQuizBody {
   description?: string;
   time_limit_minutes?: number | null;
   passing_score?: number;
+  shuffle_options?: boolean;
   is_published?: boolean;
   questions: CreateQuestionInput[];
 }
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
   const supabase = getSupabaseAdmin();
   const { data: quizzes, error } = await supabase
     .from('quizzes')
-    .select('id, title, description, time_limit_minutes, passing_score, is_published, created_at, updated_at, questions(count)')
+    .select('id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at, updated_at, questions(count)')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -42,6 +43,7 @@ export async function GET(req: Request) {
       description: q.description,
       time_limit_minutes: q.time_limit_minutes,
       passing_score: q.passing_score ?? 60,
+      shuffle_options: Boolean(q.shuffle_options),
       is_published: q.is_published,
       created_at: q.created_at,
       updated_at: q.updated_at,
@@ -121,6 +123,7 @@ export async function POST(req: Request) {
         body.passing_score <= 100
           ? Math.round(body.passing_score)
           : 60,
+      shuffle_options: Boolean(body.shuffle_options),
       is_published: body.is_published ?? true,
       created_by: auth.ctx.user.id,
     })

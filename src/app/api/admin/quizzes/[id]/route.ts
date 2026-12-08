@@ -13,6 +13,7 @@ interface UpdateQuizBody {
   description?: string;
   time_limit_minutes?: number | null;
   passing_score?: number;
+  shuffle_options?: boolean;
   is_published?: boolean;
   questions?: QuestionInput[];
 }
@@ -80,6 +81,9 @@ export async function PATCH(
     body.passing_score <= 100
   ) {
     updates.passing_score = Math.round(body.passing_score);
+  }
+  if (typeof body.shuffle_options === 'boolean') {
+    updates.shuffle_options = body.shuffle_options;
   }
   if (typeof body.is_published === 'boolean') {
     updates.is_published = body.is_published;

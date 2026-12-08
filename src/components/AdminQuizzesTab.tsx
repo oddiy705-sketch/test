@@ -49,6 +49,7 @@ export function AdminQuizzesTab({
   const [timeLimit, setTimeLimit] = useState('');
   const [passingScore, setPassingScore] = useState('60');
   const [isPublished, setIsPublished] = useState(true);
+  const [shuffleOptions, setShuffleOptions] = useState(false);
   const [saving, setSaving] = useState(false);
   const [questions, setQuestions] = useState<DraftQuestion[]>([
     { question_text: '', options: ['', '', '', ''], correct_option_index: 0 },
@@ -63,6 +64,7 @@ export function AdminQuizzesTab({
   const [importTimeLimit, setImportTimeLimit] = useState('');
   const [importPassingScore, setImportPassingScore] = useState('60');
   const [importPublished, setImportPublished] = useState(true);
+  const [importShuffleOptions, setImportShuffleOptions] = useState(true);
   const [chunkSizeInput, setChunkSizeInput] = useState('50');
   const [importing, setImporting] = useState(false);
   const [copiedQuizId, setCopiedQuizId] = useState<string | null>(null);
@@ -106,6 +108,7 @@ export function AdminQuizzesTab({
     setTimeLimit('');
     setPassingScore('60');
     setIsPublished(true);
+    setShuffleOptions(false);
     setQuestions([
       { question_text: '', options: ['', '', '', ''], correct_option_index: 0 },
     ]);
@@ -128,6 +131,7 @@ export function AdminQuizzesTab({
       );
       setPassingScore(String(data.quiz.passing_score ?? 60));
       setIsPublished(data.quiz.is_published);
+      setShuffleOptions(Boolean(data.quiz.shuffle_options));
       setQuestions(
         data.questions.length > 0
           ? data.questions.map((q) => ({
@@ -269,6 +273,7 @@ export function AdminQuizzesTab({
         description: description.trim(),
         time_limit_minutes: timeLimit ? Number(timeLimit) : null,
         passing_score: passingScore ? Number(passingScore) : 60,
+        shuffle_options: shuffleOptions,
         is_published: isPublished,
         questions: cleanedQuestions,
       };
@@ -381,6 +386,7 @@ export function AdminQuizzesTab({
       setImportTimeLimit('');
       setImportPassingScore('60');
       setImportPublished(true);
+      setImportShuffleOptions(true);
       setChunkSizeInput(String(parsed.length > 50 ? 50 : parsed.length));
       setShowImportModal(true);
     } catch {
@@ -423,6 +429,7 @@ export function AdminQuizzesTab({
             passing_score: importPassingScore
               ? Number(importPassingScore)
               : 60,
+            shuffle_options: importShuffleOptions,
             is_published: importPublished,
             questions: chunks[idx],
           }),
@@ -550,6 +557,11 @@ export function AdminQuizzesTab({
                 <span className="inline-flex items-center gap-1 font-medium">
                   Oʼtish bali: {q.passing_score ?? 60}
                 </span>
+                {q.shuffle_options && (
+                  <span className="inline-flex items-center gap-1 font-medium text-indigo-600 dark:text-indigo-400">
+                    🔀 Aralashtiriladi
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -674,7 +686,7 @@ export function AdminQuizzesTab({
                   />
                 </div>
               </div>
-              <div className="flex items-center pt-1">
+              <div className="flex flex-wrap items-center gap-4 pt-1">
                 <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
                   <input
                     type="checkbox"
@@ -683,6 +695,15 @@ export function AdminQuizzesTab({
                     className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
                   />
                   Nashr qilish (faol)
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shuffleOptions}
+                    onChange={(e) => setShuffleOptions(e.target.checked)}
+                    className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
+                  />
+                  Variantlarni tasodifiy aralashtirish
                 </label>
               </div>
 
@@ -926,15 +947,26 @@ export function AdminQuizzesTab({
                 </div>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={importPublished}
-                  onChange={(e) => setImportPublished(e.target.checked)}
-                  className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
-                />
-                Darhol nashr qilish (faol)
-              </label>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={importPublished}
+                    onChange={(e) => setImportPublished(e.target.checked)}
+                    className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
+                  />
+                  Darhol nashr qilish (faol)
+                </label>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={importShuffleOptions}
+                    onChange={(e) => setImportShuffleOptions(e.target.checked)}
+                    className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
+                  />
+                  Variantlarni tasodifiy aralashtirish
+                </label>
+              </div>
 
               <button
                 type="submit"

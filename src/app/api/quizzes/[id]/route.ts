@@ -14,7 +14,7 @@ export async function GET(
 
   const { data: quiz, error: quizError } = await supabase
     .from('quizzes')
-    .select('id, title, description, time_limit_minutes, passing_score, is_published, created_at')
+    .select('id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at')
     .eq('id', id)
     .single();
 
