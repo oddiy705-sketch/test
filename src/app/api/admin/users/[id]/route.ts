@@ -1,0 +1,90 @@
+import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/auth';
+import { getSupabaseAdmin } from '@/lib/supabase';
+import type { ApprovalStatus, UserRole } from '@/types';
+
+interface UpdateUserBody {
+  is_banned?: boolean;
+  is_active?: boolean;
+  subscription_expires_at?: string | null;
+  role?: UserRole;
+  approval_status?: ApprovalStatus;
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  let body: UpdateUserBody;
+  try {
+    body = (await req.json()) as UpdateUserBody;
+  } catch {
+    return NextResponse.json({ error: 'Notoʼgʼri JSON.' }, { status: 400 });
+  }
+
+  // Prevent admin from banning or demoting themselves accidentally
+  if (id === auth.ctx.user.id) {
+    if (body.is_banned === true || body.role === 'user') {
+      return NextResponse.json(
+        { error: 'Oʼzingizni ban qila olmaysiz yoki rolingizni pasaytira olmaysiz.' },
+        { status: 400 }
+      );
+    }
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (typeof body.is_banned === 'boolean') updates.is_banned = body.is_banned;
+  if (typeof body.is_active === 'boolean') updates.is_active = body.is_active;
+  if (body.subscription_expires_at !== undefined) {
+    if (body.subscription_expires_at === null || body.subscription_expires_at === '') {
+      updates.subscription_expires_at = null;
+    } else {
+      const parsed = new Date(body.subscription_expires_at);
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json(
+          { error: 'Notoʼgʼri sana formati.' },
+          { status: 400 }
+        );
+      }
+      updates.subscription_expires_at = parsed.toISOString();
+    }
+  }
+  if (body.role === 'admin' || body.role === 'user') {
+    updates.role = body.role;
+  }
+  if (
+    body.approval_status === 'pending' ||
+    body.approval_status === 'approved' ||
+    body.approval_status === 'rejected'
+  ) {
+    updates.approval_status = body.approval_status;
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return NextResponse.json(
+      { error: 'Yangilash uchun maʼlumot yuborilmadi.' },
+      { status: 400 }
+    );
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data: user, error } = await supabase
+    .from('users')
+    .update(updates)
+    .eq('id', id)
+    .select('*')
+    .single();
+
+  if (error || !user) {
+    return NextResponse.json(
+      { error: `Foydalanuvchini yangilashda xatolik: ${error?.message}` },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ user });
+}

@@ -1,0 +1,110 @@
+import { NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/auth';
+import { getSupabaseAdmin } from '@/lib/supabase';
+
+interface UpdateQuizBody {
+  title?: string;
+  description?: string;
+  time_limit_minutes?: number | null;
+  is_published?: boolean;
+}
+
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  const supabase = getSupabaseAdmin();
+
+  const { data: quiz, error } = await supabase
+    .from('quizzes')
+    .select('*')
+    .eq('id', id)
+    .single();
+
+  if (error || !quiz) {
+    return NextResponse.json({ error: 'Test topilmadi.' }, { status: 404 });
+  }
+
+  const { data: questions } = await supabase
+    .from('questions')
+    .select('*')
+    .eq('quiz_id', id)
+    .order('order_index', { ascending: true });
+
+  return NextResponse.json({ quiz, questions: questions || [] });
+}
+
+export async function PATCH(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  let body: UpdateQuizBody;
+  try {
+    body = (await req.json()) as UpdateQuizBody;
+  } catch {
+    return NextResponse.json({ error: 'Notoʼgʼri JSON.' }, { status: 400 });
+  }
+
+  const updates: Record<string, unknown> = {};
+  if (typeof body.title === 'string' && body.title.trim()) {
+    updates.title = body.title.trim();
+  }
+  if (typeof body.description === 'string') {
+    updates.description = body.description.trim();
+  }
+  if (body.time_limit_minutes !== undefined) {
+    updates.time_limit_minutes =
+      body.time_limit_minutes && body.time_limit_minutes > 0
+        ? body.time_limit_minutes
+        : null;
+  }
+  if (typeof body.is_published === 'boolean') {
+    updates.is_published = body.is_published;
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data: quiz, error } = await supabase
+    .from('quizzes')
+    .update(updates)
+    .eq('id', id)
+    .select('*')
+    .single();
+
+  if (error || !quiz) {
+    return NextResponse.json(
+      { error: `Testni yangilashda xatolik: ${error?.message}` },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ quiz });
+}
+
+export async function DELETE(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  const supabase = getSupabaseAdmin();
+
+  const { error } = await supabase.from('quizzes').delete().eq('id', id);
+  if (error) {
+    return NextResponse.json(
+      { error: `Testni oʼchirishda xatolik: ${error.message}` },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ ok: true });
+}
