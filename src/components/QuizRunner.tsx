@@ -15,6 +15,8 @@ import {
   SkipForward,
   Eye,
   EyeOff,
+  RotateCcw,
+  Play,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import type { AttemptAnswer, Question, Quiz } from '@/types';
@@ -45,6 +47,13 @@ interface SubmitResponse {
   answers: AttemptAnswer[];
 }
 
+interface SavedQuizProgress {
+  currentIndex: number;
+  answers: Record<string, number>;
+  checkedMap: Record<string, CheckResponse>;
+  secondsLeft: number | null;
+}
+
 export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -58,8 +67,10 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
   const [result, setResult] = useState<SubmitResponse | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [resumePrompt, setResumePrompt] = useState<SavedQuizProgress | null>(null);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const storageKey = `quiz_progress_${quizId}`;
 
   const showToast = useCallback((text: string, ok: boolean) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -77,7 +88,28 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
         if (!active) return;
         setQuiz(data.quiz);
         setQuestions(data.questions);
-        if (data.quiz.time_limit_minutes) {
+
+        let foundSaved: SavedQuizProgress | null = null;
+        try {
+          const raw = localStorage.getItem(storageKey);
+          if (raw) {
+            const parsed = JSON.parse(raw) as SavedQuizProgress;
+            const hasProgress =
+              Object.keys(parsed.answers || {}).length > 0 ||
+              (parsed.currentIndex ?? 0) > 0;
+            const hasTime =
+              parsed.secondsLeft === null || parsed.secondsLeft > 0;
+            if (hasProgress && hasTime) {
+              foundSaved = parsed;
+            }
+          }
+        } catch {
+          foundSaved = null;
+        }
+
+        if (foundSaved) {
+          setResumePrompt(foundSaved);
+        } else if (data.quiz.time_limit_minutes) {
           setSecondsLeft(data.quiz.time_limit_minutes * 60);
         }
       } catch (err) {
@@ -91,7 +123,36 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
       active = false;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
-  }, [quizId]);
+  }, [quizId, storageKey]);
+
+  // Save progress to localStorage whenever state changes
+  useEffect(() => {
+    if (loading || resumePrompt || result || questions.length === 0) return;
+    const hasAny =
+      Object.keys(answers).length > 0 || currentIndex > 0;
+    if (!hasAny) return;
+    try {
+      const payload: SavedQuizProgress = {
+        currentIndex,
+        answers,
+        checkedMap,
+        secondsLeft,
+      };
+      localStorage.setItem(storageKey, JSON.stringify(payload));
+    } catch {
+      // ignore storage errors
+    }
+  }, [
+    answers,
+    checkedMap,
+    currentIndex,
+    loading,
+    questions.length,
+    result,
+    resumePrompt,
+    secondsLeft,
+    storageKey,
+  ]);
 
   const handleSubmit = useCallback(
     async (force = false) => {
@@ -117,17 +178,22 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
           }
         );
         setResult(data);
+        try {
+          localStorage.removeItem(storageKey);
+        } catch {
+          // ignore
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Yuborishda xatolik');
       } finally {
         setSubmitting(false);
       }
     },
-    [answers, questions, quizId, result, showToast, submitting]
+    [answers, questions, quizId, result, showToast, storageKey, submitting]
   );
 
   useEffect(() => {
-    if (secondsLeft === null || result) return;
+    if (secondsLeft === null || result || resumePrompt) return;
     if (secondsLeft <= 0) {
       const timeout = setTimeout(() => {
         void handleSubmit(true);
@@ -138,7 +204,7 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
       setSecondsLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [secondsLeft, result, handleSubmit]);
+  }, [secondsLeft, result, resumePrompt, handleSubmit]);
 
   const handleSelectOption = async (question: Question, optIdx: number) => {
     // Lock if already answered or currently checking
@@ -241,6 +307,74 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
         </button>
         <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
           Bu testda hozircha savollar mavjud emas.
+        </div>
+      </div>
+    );
+  }
+
+  // Resume Prompt Screen
+  if (resumePrompt) {
+    const savedAnsweredCount = Object.keys(resumePrompt.answers || {}).length;
+    return (
+      <div className="flex-1 flex items-center justify-center p-5">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-6 text-center shadow-xl space-y-5">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+            <Clock className="w-8 h-8" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-lg font-bold">Davom ettirasizmi?</h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Siz <b>{quiz.title}</b> testini avvalroq boshlagansiz (
+              <b>
+                {savedAnsweredCount} / {questions.length}
+              </b>{' '}
+              ta savol ishlangan). Kelgan joyidan davom ettirishni xohlaysizmi?
+            </p>
+          </div>
+
+          <div className="space-y-2.5 pt-1">
+            <button
+              onClick={() => {
+                setAnswers(resumePrompt.answers || {});
+                setCheckedMap(resumePrompt.checkedMap || {});
+                setCurrentIndex(
+                  Math.min(
+                    Math.max(0, resumePrompt.currentIndex || 0),
+                    questions.length - 1
+                  )
+                );
+                if (resumePrompt.secondsLeft !== null) {
+                  setSecondsLeft(resumePrompt.secondsLeft);
+                } else if (quiz.time_limit_minutes) {
+                  setSecondsLeft(quiz.time_limit_minutes * 60);
+                }
+                setResumePrompt(null);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white py-3.5 text-sm font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 transition cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" /> Ha, davom etish
+            </button>
+
+            <button
+              onClick={() => {
+                try {
+                  localStorage.removeItem(storageKey);
+                } catch {
+                  // ignore
+                }
+                setAnswers({});
+                setCheckedMap({});
+                setCurrentIndex(0);
+                setSecondsLeft(
+                  quiz.time_limit_minutes ? quiz.time_limit_minutes * 60 : null
+                );
+                setResumePrompt(null);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 py-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" /> Yoʼq, yangidan boshlash
+            </button>
+          </div>
         </div>
       </div>
     );
