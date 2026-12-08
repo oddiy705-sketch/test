@@ -98,8 +98,36 @@ export function QuizRunner({
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [resumePrompt, setResumePrompt] = useState<SavedQuizProgress | null>(null);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
+  const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md');
+  const [navExpanded, setNavExpanded] = useState(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const storageKey = `quiz_progress_${quizId}`;
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const saved = localStorage.getItem('quiz_font_size');
+        if (saved === 'sm' || saved === 'md' || saved === 'lg') {
+          setFontSize(saved);
+        }
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  const changeFontSize = (dir: -1 | 1) => {
+    const order: ('sm' | 'md' | 'lg')[] = ['sm', 'md', 'lg'];
+    const idx = order.indexOf(fontSize);
+    const next = order[Math.min(order.length - 1, Math.max(0, idx + dir))];
+    setFontSize(next);
+    try {
+      localStorage.setItem('quiz_font_size', next);
+    } catch {
+      // ignore
+    }
+  };
 
   const showToast = useCallback((text: string, ok: boolean) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -596,12 +624,25 @@ export function QuizRunner({
   const allAnswered = answeredCount === questions.length;
   const progress = Math.round((answeredCount / questions.length) * 100);
 
+  const qTextClass =
+    fontSize === 'sm'
+      ? 'text-sm'
+      : fontSize === 'lg'
+      ? 'text-lg'
+      : 'text-base';
+  const optTextClass =
+    fontSize === 'sm'
+      ? 'text-xs'
+      : fontSize === 'lg'
+      ? 'text-base'
+      : 'text-sm';
+
   return (
-    <div className="p-4 space-y-4 pb-24 relative">
+    <div className="p-3 sm:p-4 space-y-3.5 pb-24 relative overflow-x-hidden w-full max-w-full">
       {/* Floating Toast */}
       {toast && (
         <div
-          className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-xl transition-all ${
+          className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 rounded-2xl px-4 py-2.5 text-xs font-bold text-white shadow-xl transition-all max-w-[90vw] text-center ${
             toast.ok ? 'bg-emerald-600' : 'bg-rose-600'
           }`}
         >
@@ -610,18 +651,41 @@ export function QuizRunner({
       )}
 
       {/* Top Bar */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 min-w-0">
         <button
           onClick={onExit}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+          className="inline-flex items-center gap-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Chiqish
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {/* Font size A- / A+ */}
+          <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shrink-0">
+            <button
+              type="button"
+              disabled={fontSize === 'sm'}
+              onClick={() => changeFontSize(-1)}
+              title="Yozuvni kichiklashtirish"
+              className="px-2 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
+            >
+              A-
+            </button>
+            <span className="w-px h-4 bg-slate-200 dark:bg-slate-800" />
+            <button
+              type="button"
+              disabled={fontSize === 'lg'}
+              onClick={() => changeFontSize(1)}
+              title="Yozuvni kattalashtirish"
+              className="px-2 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
+            >
+              A+
+            </button>
+          </div>
+
           {secondsLeft !== null && (
             <div
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-sm ${
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-bold shadow-sm shrink-0 ${
                 secondsLeft < 60
                   ? 'bg-rose-500 text-white animate-pulse'
                   : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
@@ -636,7 +700,7 @@ export function QuizRunner({
             <button
               onClick={onToggleTheme}
               title={darkMode ? 'Kunduzgi rejim' : 'Tungi rejim'}
-              className="h-8 w-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="h-8 w-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer shrink-0"
             >
               {darkMode ? (
                 <Sun className="w-4 h-4" />
@@ -648,18 +712,33 @@ export function QuizRunner({
         </div>
       </div>
 
-      {/* Circular Question Navigator (Yellow = unanswered, White = current, Green = correct, Red = wrong) */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-3.5 space-y-3 shadow-sm">
-        <div className="flex justify-between items-center text-xs">
+      {/* Compact Circular Question Navigator */}
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-3 space-y-2 shadow-sm">
+        <div className="flex justify-between items-center gap-2 text-[11px]">
           <span className="font-semibold text-slate-700 dark:text-slate-200">
             Savol {currentIndex + 1} / {questions.length}
           </span>
-          <span className="text-slate-500 font-medium">
-            Javob berildi: {answeredCount}/{questions.length} ({progress}%)
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500 font-medium">
+              {answeredCount}/{questions.length} ({progress}%)
+            </span>
+            {questions.length > 20 && (
+              <button
+                type="button"
+                onClick={() => setNavExpanded((v) => !v)}
+                className="text-indigo-600 dark:text-indigo-400 font-bold cursor-pointer"
+              >
+                {navExpanded ? 'Yigʼish' : 'Barchasi'}
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto py-0.5">
+        <div
+          className={`flex flex-wrap gap-1 overflow-y-auto py-0.5 ${
+            navExpanded ? 'max-h-56' : 'max-h-[60px]'
+          }`}
+        >
           {questions.map((q, idx) => {
             const isCurr = idx === currentIndex;
             const checked = checkedMap[q.id];
@@ -668,7 +747,7 @@ export function QuizRunner({
               'bg-amber-400 text-slate-950 hover:bg-amber-300'; // default unanswered (yellow)
             if (isCurr) {
               circleClass =
-                'bg-white text-slate-900 ring-2 ring-indigo-600 shadow-md scale-105';
+                'bg-white text-slate-900 ring-2 ring-indigo-600 shadow-sm';
             } else if (checked) {
               circleClass = checked.is_correct
                 ? 'bg-emerald-500 text-white'
@@ -679,7 +758,7 @@ export function QuizRunner({
               <button
                 key={q.id}
                 onClick={() => setCurrentIndex(idx)}
-                className={`h-8 w-8 rounded-full text-xs font-bold flex items-center justify-center transition cursor-pointer shrink-0 ${circleClass}`}
+                className={`h-6 w-6 rounded-full text-[10px] font-bold flex items-center justify-center transition cursor-pointer shrink-0 ${circleClass}`}
               >
                 {idx + 1}
               </button>
@@ -689,8 +768,8 @@ export function QuizRunner({
       </div>
 
       {/* Question Card */}
-      <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-5 shadow-md shadow-slate-200/40 dark:shadow-black/30 space-y-4">
-        <h2 className="text-base font-bold leading-relaxed">
+      <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-md shadow-slate-200/40 dark:shadow-black/30 space-y-3.5 min-w-0">
+        <h2 className={`${qTextClass} font-bold leading-relaxed break-words`}>
           {currentIndex + 1}. {currentQ.question_text}
         </h2>
 
@@ -735,16 +814,16 @@ export function QuizRunner({
                   key={origIdx}
                   disabled={isLocked || checkingQId === currentQ.id}
                   onClick={() => handleSelectOption(currentQ, origIdx)}
-                  className={`w-full text-left rounded-2xl border p-3.5 text-sm transition-all flex items-center gap-3 ${
+                  className={`w-full text-left rounded-2xl border p-3 sm:p-3.5 ${optTextClass} transition-all flex items-start gap-2.5 min-w-0 ${
                     isLocked ? 'cursor-default' : 'cursor-pointer active:scale-[0.99]'
                   } ${optionStyle}`}
                 >
                   <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-xs font-bold transition ${badgeStyle}`}
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold transition mt-0.5 ${badgeStyle}`}
                   >
                     {String.fromCharCode(65 + displayIdx)}
                   </span>
-                  <span className="leading-snug flex-1">{opt}</span>
+                  <span className="leading-snug flex-1 min-w-0 break-words">{opt}</span>
                 </button>
               );
             }

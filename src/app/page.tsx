@@ -298,7 +298,7 @@ export default function HomePage() {
     : 0;
 
   return (
-    <div className="flex-1 flex flex-col max-w-2xl w-full mx-auto">
+    <div className="flex-1 flex flex-col max-w-2xl w-full mx-auto overflow-x-hidden">
       {/* Dev switcher only on localhost */}
       {showDevBar && (
         <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-2 flex items-center justify-between text-xs">
