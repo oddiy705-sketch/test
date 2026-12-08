@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       'id, folder_id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at, questions(count), quiz_folders(name)'
     )
     .eq('is_published', true)
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: true });
 
   if (error) {
     return NextResponse.json(

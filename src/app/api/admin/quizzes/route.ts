@@ -27,7 +27,7 @@ export async function GET(req: Request) {
   const { data: quizzes, error } = await supabase
     .from('quizzes')
     .select('id, folder_id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at, updated_at, questions(count), quiz_folders(name)')
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: true });
 
   if (error) {
     return NextResponse.json(
