@@ -15,7 +15,7 @@ import {
   Trash2,
   Folder,
 } from 'lucide-react';
-import { apiFetch } from '@/lib/api-client';
+import { apiFetch, openTelegramProfile } from '@/lib/api-client';
 import type { AppUser, QuizFolder, UserRole } from '@/types';
 
 interface AdminUsersTabProps {
@@ -366,31 +366,33 @@ export function AdminUsersTab({
                       </div>
                       <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 flex-wrap">
                         {u.username ? (
-                          <a
-                            href={`https://t.me/${u.username}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openTelegramProfile(`https://t.me/${u.username}`)
+                            }
+                            className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline cursor-pointer"
                           >
                             @{u.username}
-                          </a>
+                          </button>
                         ) : (
                           <span>ID: {u.telegram_id}</span>
                         )}
                         {u.phone_number && (
-                          <a
-                            href={
-                              u.username
-                                ? `https://t.me/${u.username}`
-                                : `https://t.me/${u.phone_number}`
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openTelegramProfile(
+                                u.username
+                                  ? `https://t.me/${u.username}`
+                                  : `https://t.me/${u.phone_number}`
+                              )
                             }
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
+                            className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-medium hover:underline cursor-pointer"
                           >
                             <Phone className="w-3 h-3" />
                             {u.phone_number}
-                          </a>
+                          </button>
                         )}
                       </div>
                     </div>

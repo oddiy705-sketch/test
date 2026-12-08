@@ -15,6 +15,7 @@ export interface TelegramWebApp {
   ready: () => void;
   expand: () => void;
   close: () => void;
+  openTelegramLink?: (url: string) => void;
   BackButton?: {
     show: () => void;
     hide: () => void;
@@ -44,6 +45,16 @@ export function getDevRole(): 'admin' | 'user' {
 export function getTelegramInitData(): string {
   if (typeof window === 'undefined') return '';
   return window.Telegram?.WebApp?.initData || '';
+}
+
+export function openTelegramProfile(url: string) {
+  if (typeof window === 'undefined') return;
+  const tg = window.Telegram?.WebApp;
+  if (tg?.openTelegramLink && url.startsWith('https://t.me/')) {
+    tg.openTelegramLink(url);
+  } else {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
 }
 
 export async function apiFetch<T>(
