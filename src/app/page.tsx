@@ -23,6 +23,8 @@ import {
   Folder,
   ChevronRight,
   ArrowLeft,
+  Share2,
+  Check,
 } from 'lucide-react';
 import {
   apiFetch,
@@ -66,6 +68,7 @@ export default function HomePage() {
   const [quizSearch, setQuizSearch] = useState('');
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
   const [quizzesLoading, setQuizzesLoading] = useState(true);
+  const [copiedQuizId, setCopiedQuizId] = useState<string | null>(null);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
   const [nowMs, setNowMs] = useState<number>(0);
@@ -196,6 +199,23 @@ export default function HomePage() {
     setActiveQuizId(null);
     setActiveTab('quizzes');
     loadAuth();
+  };
+
+  const handleShareQuiz = async (quizId: string) => {
+    const botUsername = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
+    const shareUrl = botUsername
+      ? `https://t.me/${botUsername}?start=quiz_${quizId}`
+      : `${window.location.origin}?quizId=${quizId}`;
+
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedQuizId(quizId);
+      setTimeout(() => {
+        setCopiedQuizId((curr) => (curr === quizId ? null : curr));
+      }, 2000);
+    } catch {
+      window.prompt('Test havolasini nusxalang:', shareUrl);
+    }
   };
 
   const ThemeButton = (
@@ -581,12 +601,35 @@ export default function HomePage() {
                           </span>
                         </div>
 
-                        <button
-                          onClick={() => setActiveQuizId(q.id)}
-                          className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
-                        >
-                          <Play className="w-3.5 h-3.5 fill-current" /> Boshlash
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {(user.role === 'admin' || user.role === 'superadmin') && (
+                            <button
+                              onClick={() => handleShareQuiz(q.id)}
+                              className={`inline-flex items-center gap-1 rounded-2xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                                copiedQuizId === q.id
+                                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                  : 'bg-blue-500/10 text-blue-600 dark:text-blue-400 hover:bg-blue-500/20'
+                              }`}
+                            >
+                              {copiedQuizId === q.id ? (
+                                <>
+                                  <Check className="w-3.5 h-3.5" /> Nusxalandi
+                                </>
+                              ) : (
+                                <>
+                                  <Share2 className="w-3.5 h-3.5" /> Ulashish
+                                </>
+                              )}
+                            </button>
+                          )}
+
+                          <button
+                            onClick={() => setActiveQuizId(q.id)}
+                            className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+                          >
+                            <Play className="w-3.5 h-3.5 fill-current" /> Boshlash
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))}

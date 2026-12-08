@@ -462,6 +462,54 @@ export async function POST(req: Request) {
     }
 
     if (user && user.approval_status === 'approved') {
+      const hasSub =
+        Boolean(user.subscription_expires_at) &&
+        new Date(user.subscription_expires_at as string).getTime() > Date.now();
+
+      if (!hasSub) {
+        await sendTelegramMessage(
+          botToken,
+          msg.chat.id,
+          '⏰ Obuna muddatingiz tugagan yoki belgilanmagan. Obunani uzaytirish uchun oʼqituvchiga murojaat qiling.'
+        );
+        return NextResponse.json({ ok: true });
+      }
+
+      if (targetQuizId) {
+        const { data: targetQuiz } = await supabase
+          .from('quizzes')
+          .select('id, title, folder_id, is_published')
+          .eq('id', targetQuizId)
+          .maybeSingle();
+
+        if (!targetQuiz || !targetQuiz.is_published) {
+          await sendTelegramMessage(
+            botToken,
+            msg.chat.id,
+            '⚠️ Kechirasiz, bu test topilmadi yoki hozircha yopiq.'
+          );
+          return NextResponse.json({ ok: true });
+        }
+
+        if (targetQuiz.folder_id) {
+          const { data: uf } = await supabase
+            .from('user_folders')
+            .select('folder_id')
+            .eq('user_id', user.id)
+            .eq('folder_id', targetQuiz.folder_id)
+            .maybeSingle();
+
+          if (!uf) {
+            await sendTelegramMessage(
+              botToken,
+              msg.chat.id,
+              '🔒 Sizda ushbu test joylashgan papkaga kirish ruxsati yoʼq. Oʼqituvchiga murojaat qiling.'
+            );
+            return NextResponse.json({ ok: true });
+          }
+        }
+      }
+
       await sendTelegramMessage(
         botToken,
         msg.chat.id,
