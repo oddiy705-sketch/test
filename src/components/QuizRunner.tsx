@@ -88,8 +88,10 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
   useEffect(() => {
     if (secondsLeft === null || result) return;
     if (secondsLeft <= 0) {
-      handleSubmit();
-      return;
+      const timeout = setTimeout(() => {
+        void handleSubmit();
+      }, 0);
+      return () => clearTimeout(timeout);
     }
     const timer = setInterval(() => {
       setSecondsLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));

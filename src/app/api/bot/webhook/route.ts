@@ -46,6 +46,13 @@ interface TelegramUpdate {
   };
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
 function getEnvAdminIds(): number[] {
   return (process.env.ADMIN_TELEGRAM_IDS || '')
     .split(',')
@@ -160,11 +167,11 @@ export async function POST(req: Request) {
           cq.message.chat.id,
           cq.message.message_id,
           `✅ <b>Tasdiqlandi (${days} kun)</b>\n\n` +
-            `👤 Oʼquvchi: <b>${student.first_name} ${student.last_name || ''}</b>\n` +
-            `📞 Telefon: <code>${student.phone_number || '—'}</code>\n` +
+            `👤 Oʼquvchi: <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n` +
+            `📞 Telefon: <code>${escapeHtml(student.phone_number || '—')}</code>\n` +
             `🔗 Telegram: ${
               student.username
-                ? `@${student.username}`
+                ? `@${escapeHtml(student.username)}`
                 : `<a href="tg://user?id=${student.telegram_id}">Profil</a>`
             }`
         );
@@ -192,8 +199,8 @@ export async function POST(req: Request) {
           cq.message.chat.id,
           cq.message.message_id,
           `❌ <b>Rad etildi</b>\n\n` +
-            `👤 Oʼquvchi: <b>${student.first_name} ${student.last_name || ''}</b>\n` +
-            `📞 Telefon: <code>${student.phone_number || '—'}</code>`
+            `👤 Oʼquvchi: <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n` +
+            `📞 Telefon: <code>${escapeHtml(student.phone_number || '—')}</code>`
         );
       }
 
@@ -260,6 +267,16 @@ export async function POST(req: Request) {
       .eq('telegram_id', from.id)
       .maybeSingle<AppUser>();
 
+    if (existing?.is_banned) {
+      await sendTelegramMessage(
+        botToken,
+        msg.chat.id,
+        '🚫 Sizning hisobingiz bloklangan.',
+        { remove_keyboard: true }
+      );
+      return NextResponse.json({ ok: true });
+    }
+
     let student: AppUser | null = null;
 
     if (!existing) {
@@ -319,13 +336,13 @@ export async function POST(req: Request) {
 
     if (student) {
       const tgLink = student.username
-        ? `@${student.username}`
+        ? `@${escapeHtml(student.username)}`
         : `<a href="tg://user?id=${student.telegram_id}">Telegram profil</a>`;
 
       const adminText =
         `📩 <b>Yangi oʼquvchi ruxsat soʼramoqda!</b>\n\n` +
-        `👤 Ism: <b>${student.first_name} ${student.last_name || ''}</b>\n` +
-        `📞 Telefon: <code>${phone}</code>\n` +
+        `👤 Ism: <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n` +
+        `📞 Telefon: <code>${escapeHtml(phone)}</code>\n` +
         `🔗 Telegram: ${tgLink}\n\n` +
         `Ushbu oʼquvchiga test ishlashga ruxsat berasizmi?`;
 

@@ -19,17 +19,19 @@ import type { AppUser } from '@/types';
 
 interface AdminUsersTabProps {
   currentUserId: string;
+  onDataChange?: () => void;
 }
 
 type UserFilter = 'all' | 'pending' | 'active' | 'inactive' | 'banned';
 
-export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
+export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProps) {
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<UserFilter>('all');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(0);
 
   // Subscription modal state
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
@@ -44,6 +46,7 @@ export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
         : '/api/admin/users';
       const data = await apiFetch<{ users: AppUser[] }>(url);
       setUsers(data.users);
+      setNowMs(Date.now());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Xatolik');
     } finally {
@@ -81,6 +84,7 @@ export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? data.user : u))
       );
+      onDataChange?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Yangilashda xatolik');
     } finally {
@@ -106,6 +110,7 @@ export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? data.user : u))
       );
+      onDataChange?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Oʼchirishda xatolik');
     } finally {
@@ -129,9 +134,9 @@ export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
   const applyQuickDays = (days: number) => {
     const base =
       editingUser?.subscription_expires_at &&
-      new Date(editingUser.subscription_expires_at).getTime() > Date.now()
+      new Date(editingUser.subscription_expires_at).getTime() > nowMs
         ? new Date(editingUser.subscription_expires_at).getTime()
-        : Date.now();
+        : nowMs;
     const next = new Date(base + days * 86400 * 1000);
     const pad = (n: number) => String(n).padStart(2, '0');
     setSubDateInput(
@@ -155,7 +160,7 @@ export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
   const isSubActive = (u: AppUser) =>
     Boolean(
       u.subscription_expires_at &&
-        new Date(u.subscription_expires_at).getTime() > Date.now()
+        new Date(u.subscription_expires_at).getTime() > nowMs
     );
 
   const pendingCount = users.filter(
@@ -250,7 +255,7 @@ export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
               ? Math.max(
                   0,
                   Math.ceil(
-                    (new Date(u.subscription_expires_at).getTime() - Date.now()) /
+                    (new Date(u.subscription_expires_at).getTime() - nowMs) /
                       86400000
                   )
                 )

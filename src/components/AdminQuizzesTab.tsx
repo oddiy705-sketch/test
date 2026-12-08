@@ -23,7 +23,11 @@ interface DraftQuestion {
   correct_option_index: number;
 }
 
-export function AdminQuizzesTab() {
+interface AdminQuizzesTabProps {
+  onDataChange?: () => void;
+}
+
+export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,8 +59,23 @@ export function AdminQuizzesTab() {
   }, []);
 
   useEffect(() => {
-    loadQuizzes();
-  }, [loadQuizzes]);
+    let active = true;
+    (async () => {
+      try {
+        const data = await apiFetch<{ quizzes: Quiz[] }>('/api/admin/quizzes');
+        if (active) setQuizzes(data.quizzes);
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Xatolik');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const openCreateModal = () => {
     setEditingQuizId(null);
@@ -127,6 +146,7 @@ export function AdminQuizzesTab() {
             : q
         )
       );
+      onDataChange?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Yangilashda xatolik');
     }
@@ -137,6 +157,7 @@ export function AdminQuizzesTab() {
     try {
       await apiFetch(`/api/admin/quizzes/${id}`, { method: 'DELETE' });
       setQuizzes((prev) => prev.filter((q) => q.id !== id));
+      onDataChange?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Oʼchirishda xatolik');
     }
@@ -185,11 +206,19 @@ export function AdminQuizzesTab() {
     e.preventDefault();
     setError(null);
 
-    const cleanedQuestions = questions.map((q) => ({
-      question_text: q.question_text.trim(),
-      options: q.options.map((o) => o.trim()).filter(Boolean),
-      correct_option_index: q.correct_option_index,
-    }));
+    const cleanedQuestions = questions.map((q) => {
+      const nonEmptyPairs = q.options
+        .map((opt, origIdx) => ({ text: opt.trim(), origIdx }))
+        .filter((item) => item.text.length > 0);
+      const remappedCorrectIdx = nonEmptyPairs.findIndex(
+        (item) => item.origIdx === q.correct_option_index
+      );
+      return {
+        question_text: q.question_text.trim(),
+        options: nonEmptyPairs.map((item) => item.text),
+        correct_option_index: remappedCorrectIdx,
+      };
+    });
 
     for (let i = 0; i < cleanedQuestions.length; i++) {
       if (!cleanedQuestions[i].question_text) {
@@ -200,11 +229,8 @@ export function AdminQuizzesTab() {
         setError(`${i + 1}-savolda kamida 2 ta variant boʼlishi kerak.`);
         return;
       }
-      if (
-        cleanedQuestions[i].correct_option_index >=
-        cleanedQuestions[i].options.length
-      ) {
-        setError(`${i + 1}-savolda toʼgʼri javobni tanlang.`);
+      if (cleanedQuestions[i].correct_option_index < 0) {
+        setError(`${i + 1}-savolda boʼsh boʼlmagan toʼgʼri javobni tanlang.`);
         return;
       }
     }
@@ -233,6 +259,7 @@ export function AdminQuizzesTab() {
 
       setShowModal(false);
       await loadQuizzes();
+      onDataChange?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Saqlashda xatolik');
     } finally {

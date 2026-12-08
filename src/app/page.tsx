@@ -62,6 +62,7 @@ export default function HomePage() {
   const [quizzesLoading, setQuizzesLoading] = useState(false);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
+  const [nowMs, setNowMs] = useState<number>(0);
 
   const applyTheme = useCallback((isDark: boolean) => {
     setDarkMode(isDark);
@@ -84,6 +85,7 @@ export default function HomePage() {
       });
       setUser(data.user);
       setAccessStatus(data.accessStatus);
+      setNowMs(Date.now());
     } catch (err) {
       const e = err as Error & { accessStatus?: AccessStatus };
       if (e.accessStatus) {
@@ -139,25 +141,48 @@ export default function HomePage() {
     } catch {
       initialDark = false;
     }
-    applyTheme(initialDark);
 
-    const host = window.location.hostname;
-    setIsLocalhost(host === 'localhost' || host === '127.0.0.1');
-    setIsInsideTelegram(Boolean(getTelegramInitData()));
-    setDevRoleState(getDevRole());
-    loadAuth();
+    const timer = setTimeout(() => {
+      applyTheme(initialDark);
+      const host = window.location.hostname;
+      setIsLocalhost(host === 'localhost' || host === '127.0.0.1');
+      setIsInsideTelegram(Boolean(getTelegramInitData()));
+      setDevRoleState(getDevRole());
+      void loadAuth();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, [applyTheme, loadAuth]);
 
   useEffect(() => {
-    if (accessStatus === 'ok' && user) {
+    if (accessStatus !== 'ok' || !user) return;
+    let active = true;
+
+    (async () => {
       if (activeTab === 'quizzes' && !activeQuizId) {
-        loadQuizzes();
+        try {
+          const data = await apiFetch<{ quizzes: Quiz[] }>('/api/quizzes');
+          if (active) setQuizzes(data.quizzes);
+        } catch {
+          // ignore
+        } finally {
+          if (active) setQuizzesLoading(false);
+        }
       }
       if (user.role === 'admin') {
-        loadAdminStats();
+        try {
+          const data = await apiFetch<{ stats: AdminStats }>('/api/admin/stats');
+          if (active) setAdminStats(data.stats);
+        } catch {
+          // ignore
+        }
       }
-    }
-  }, [accessStatus, user, activeTab, activeQuizId, loadQuizzes, loadAdminStats]);
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [accessStatus, user, activeTab, activeQuizId]);
 
   const handleDevRoleSwitch = (role: 'admin' | 'user') => {
     setDevRole(role);
@@ -261,7 +286,7 @@ export default function HomePage() {
     ? Math.max(
         0,
         Math.ceil(
-          (new Date(user.subscription_expires_at).getTime() - Date.now()) /
+          (new Date(user.subscription_expires_at).getTime() - nowMs) /
             86400000
         )
       )
@@ -462,10 +487,10 @@ export default function HomePage() {
 
         {activeTab === 'history' && <ResultsHistory />}
         {activeTab === 'admin_quizzes' && user.role === 'admin' && (
-          <AdminQuizzesTab />
+          <AdminQuizzesTab onDataChange={loadAdminStats} />
         )}
         {activeTab === 'admin_users' && user.role === 'admin' && (
-          <AdminUsersTab currentUserId={user.id} />
+          <AdminUsersTab currentUserId={user.id} onDataChange={loadAdminStats} />
         )}
       </main>
 

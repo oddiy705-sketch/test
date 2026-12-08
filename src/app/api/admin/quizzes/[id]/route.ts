@@ -107,7 +107,39 @@ export async function PATCH(
     quiz = data;
   }
 
-  if (Array.isArray(body.questions) && body.questions.length > 0) {
+  if (Array.isArray(body.questions)) {
+    if (body.questions.length === 0) {
+      return NextResponse.json(
+        { error: 'Kamida 1 ta savol boʼlishi kerak.' },
+        { status: 400 }
+      );
+    }
+    for (let i = 0; i < body.questions.length; i++) {
+      const q = body.questions[i];
+      if (!q.question_text?.trim()) {
+        return NextResponse.json(
+          { error: `${i + 1}-savol matni boʼsh boʼlmasligi kerak.` },
+          { status: 400 }
+        );
+      }
+      if (!Array.isArray(q.options) || q.options.length < 2) {
+        return NextResponse.json(
+          { error: `${i + 1}-savolda kamida 2 ta variant boʼlishi kerak.` },
+          { status: 400 }
+        );
+      }
+      if (
+        typeof q.correct_option_index !== 'number' ||
+        q.correct_option_index < 0 ||
+        q.correct_option_index >= q.options.length
+      ) {
+        return NextResponse.json(
+          { error: `${i + 1}-savolda toʼgʼri javob indeksi notoʼgʼri.` },
+          { status: 400 }
+        );
+      }
+    }
+
     await supabase.from('questions').delete().eq('quiz_id', id);
     const rows = body.questions.map((q, idx) => ({
       quiz_id: id,
