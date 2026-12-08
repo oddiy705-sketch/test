@@ -11,9 +11,11 @@ import {
   X,
   Clock,
   HelpCircle,
+  Pencil,
+  BookOpen,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
-import type { Quiz } from '@/types';
+import type { Question, Quiz } from '@/types';
 
 interface DraftQuestion {
   question_text: string;
@@ -25,9 +27,11 @@ export function AdminQuizzesTab() {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showCreate, setShowCreate] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+  const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
 
-  // Create form state
+  // Form state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [timeLimit, setTimeLimit] = useState('');
@@ -53,6 +57,59 @@ export function AdminQuizzesTab() {
   useEffect(() => {
     loadQuizzes();
   }, [loadQuizzes]);
+
+  const openCreateModal = () => {
+    setEditingQuizId(null);
+    setTitle('');
+    setDescription('');
+    setTimeLimit('');
+    setIsPublished(true);
+    setQuestions([
+      { question_text: '', options: ['', '', '', ''], correct_option_index: 0 },
+    ]);
+    setError(null);
+    setShowModal(true);
+  };
+
+  const openEditModal = async (quizId: string) => {
+    setLoadingEdit(true);
+    setError(null);
+    try {
+      const data = await apiFetch<{ quiz: Quiz; questions: Question[] }>(
+        `/api/admin/quizzes/${quizId}`
+      );
+      setEditingQuizId(quizId);
+      setTitle(data.quiz.title);
+      setDescription(data.quiz.description || '');
+      setTimeLimit(
+        data.quiz.time_limit_minutes ? String(data.quiz.time_limit_minutes) : ''
+      );
+      setIsPublished(data.quiz.is_published);
+      setQuestions(
+        data.questions.length > 0
+          ? data.questions.map((q) => ({
+              question_text: q.question_text,
+              options:
+                q.options.length >= 2
+                  ? q.options
+                  : [...q.options, '', ''].slice(0, 4),
+              correct_option_index: q.correct_option_index ?? 0,
+            }))
+          : [
+              {
+                question_text: '',
+                options: ['', '', '', ''],
+                correct_option_index: 0,
+              },
+            ]
+      );
+      setShowModal(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Testni yuklashda xatolik');
+    } finally {
+      setLoadingEdit(false);
+    }
+  };
 
   const togglePublish = async (quiz: Quiz) => {
     try {
@@ -124,7 +181,7 @@ export function AdminQuizzesTab() {
     );
   };
 
-  const handleCreateQuiz = async (e: React.FormEvent) => {
+  const handleSaveQuiz = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -154,27 +211,27 @@ export function AdminQuizzesTab() {
 
     setSaving(true);
     try {
-      await apiFetch('/api/admin/quizzes', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: title.trim(),
-          description: description.trim(),
-          time_limit_minutes: timeLimit ? Number(timeLimit) : null,
-          is_published: isPublished,
-          questions: cleanedQuestions,
-        }),
-      });
-      setShowCreate(false);
-      setTitle('');
-      setDescription('');
-      setTimeLimit('');
-      setQuestions([
-        {
-          question_text: '',
-          options: ['', '', '', ''],
-          correct_option_index: 0,
-        },
-      ]);
+      const payload = {
+        title: title.trim(),
+        description: description.trim(),
+        time_limit_minutes: timeLimit ? Number(timeLimit) : null,
+        is_published: isPublished,
+        questions: cleanedQuestions,
+      };
+
+      if (editingQuizId) {
+        await apiFetch(`/api/admin/quizzes/${editingQuizId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiFetch('/api/admin/quizzes', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      }
+
+      setShowModal(false);
       await loadQuizzes();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Saqlashda xatolik');
@@ -184,41 +241,49 @@ export function AdminQuizzesTab() {
   };
 
   return (
-    <div className="space-y-4 pb-20">
+    <div className="space-y-4 pb-24">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-bold">Testlar boshqaruvi</h2>
+        <div>
+          <h2 className="text-base font-bold">Testlar boshqaruvi</h2>
+          <p className="text-xs text-slate-500">
+            Jami {quizzes.length} ta test
+          </p>
+        </div>
         <button
-          onClick={() => setShowCreate(true)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 text-white px-3.5 py-2 text-xs font-semibold hover:bg-blue-700 cursor-pointer"
+          onClick={openCreateModal}
+          className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2.5 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" /> Yangi test
         </button>
       </div>
 
       {error && (
-        <div className="rounded-xl bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-600 dark:text-red-400">
+        <div className="rounded-2xl bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-600 dark:text-red-400">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="flex justify-center py-10">
-          <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+        <div className="flex justify-center py-12">
+          <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
         </div>
       ) : quizzes.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
-          Hali birorta test yaratilmagan.
+        <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 p-10 text-center space-y-2">
+          <BookOpen className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
+          <p className="text-sm text-slate-500">
+            Hali birorta test yaratilmagan.
+          </p>
         </div>
       ) : (
         <div className="space-y-3">
           {quizzes.map((q) => (
             <div
               key={q.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm"
+              className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="font-semibold text-sm">{q.title}</h3>
+                  <h3 className="font-bold text-sm">{q.title}</h3>
                   {q.description && (
                     <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
                       {q.description}
@@ -226,7 +291,7 @@ export function AdminQuizzesTab() {
                   )}
                 </div>
                 <span
-                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                     q.is_published
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
                       : 'bg-slate-500/15 text-slate-500'
@@ -237,22 +302,29 @@ export function AdminQuizzesTab() {
               </div>
 
               <div className="flex items-center gap-4 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <HelpCircle className="w-3.5 h-3.5" />
+                <span className="inline-flex items-center gap-1 font-medium">
+                  <HelpCircle className="w-3.5 h-3.5 text-indigo-500" />
                   {q.question_count ?? 0} ta savol
                 </span>
                 {q.time_limit_minutes && (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    <Clock className="w-3.5 h-3.5 text-amber-500" />
                     {q.time_limit_minutes} daqiqa
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  disabled={loadingEdit}
+                  onClick={() => openEditModal(q.id)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-3 py-1.5 text-xs font-semibold hover:bg-indigo-500/20 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Tahrirlash
+                </button>
                 <button
                   onClick={() => togglePublish(q)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   {q.is_published ? (
                     <>
@@ -266,7 +338,7 @@ export function AdminQuizzesTab() {
                 </button>
                 <button
                   onClick={() => deleteQuiz(q.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/30 text-red-600 dark:text-red-400 px-3 py-1.5 text-xs font-medium hover:bg-red-500/10 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 text-red-600 dark:text-red-400 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Oʼchirish
                 </button>
@@ -276,46 +348,48 @@ export function AdminQuizzesTab() {
         </div>
       )}
 
-      {/* Create Quiz Modal */}
-      {showCreate && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4">
-            <div className="flex items-center justify-between sticky top-0 bg-white dark:bg-slate-900 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-bold text-base">Yangi test yaratish</h3>
+      {/* Create / Edit Quiz Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between sticky top-0 bg-white dark:bg-slate-900 pb-3 border-b border-slate-100 dark:border-slate-800 z-10">
+              <h3 className="font-bold text-base">
+                {editingQuizId ? 'Testni tahrirlash' : 'Yangi test yaratish'}
+              </h3>
               <button
-                onClick={() => setShowCreate(false)}
-                className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                onClick={() => setShowModal(false)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateQuiz} className="space-y-4">
+            <form onSubmit={handleSaveQuiz} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-medium">Test nomi *</label>
+                <label className="text-xs font-semibold">Test nomi *</label>
                 <input
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Masalan: Matematika 1-modul"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  placeholder="Masalan: Anatomiya 1-modul"
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium">Tavsif</label>
+                <label className="text-xs font-semibold">Tavsif</label>
                 <textarea
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Qisqacha izoh..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium">
+                  <label className="text-xs font-semibold">
                     Vaqt chegarasi (daqiqa)
                   </label>
                   <input
@@ -324,18 +398,18 @@ export function AdminQuizzesTab() {
                     value={timeLimit}
                     onChange={(e) => setTimeLimit(e.target.value)}
                     placeholder="Ixtiyoriy"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
                   />
                 </div>
-                <div className="flex items-end pb-2">
-                  <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+                <div className="flex items-end pb-2.5">
+                  <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
                     <input
                       type="checkbox"
                       checked={isPublished}
                       onChange={(e) => setIsPublished(e.target.checked)}
-                      className="rounded border-slate-300"
+                      className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
                     />
-                    Darhol nashr qilish
+                    Nashr qilish (faol)
                   </label>
                 </div>
               </div>
@@ -349,7 +423,7 @@ export function AdminQuizzesTab() {
                   <button
                     type="button"
                     onClick={addQuestion}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" /> Savol qoʼshish
                   </button>
@@ -358,17 +432,17 @@ export function AdminQuizzesTab() {
                 {questions.map((q, qIdx) => (
                   <div
                     key={qIdx}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3.5 space-y-2.5"
+                    className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-3.5 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold">
+                      <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
                         {qIdx + 1}-savol
                       </span>
                       {questions.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removeQuestion(qIdx)}
-                          className="text-xs text-red-500 hover:underline cursor-pointer"
+                          className="text-xs font-semibold text-rose-500 hover:underline cursor-pointer"
                         >
                           Oʼchirish
                         </button>
@@ -382,7 +456,7 @@ export function AdminQuizzesTab() {
                         updateQuestionText(qIdx, e.target.value)
                       }
                       placeholder="Savol matnini yozing..."
-                      className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm outline-none focus:border-blue-500"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm outline-none focus:border-indigo-500"
                     />
 
                     <div className="space-y-1.5">
@@ -394,10 +468,10 @@ export function AdminQuizzesTab() {
                           <button
                             type="button"
                             onClick={() => setCorrectOption(qIdx, optIdx)}
-                            title="To'g'ri javob sifatida belgilash"
-                            className={`p-1 rounded-full cursor-pointer ${
+                            title="To'g'ri javob"
+                            className={`p-1 rounded-full cursor-pointer transition ${
                               q.correct_option_index === optIdx
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-emerald-600 dark:text-emerald-400 scale-110'
                                 : 'text-slate-300 dark:text-slate-600'
                             }`}
                           >
@@ -411,7 +485,7 @@ export function AdminQuizzesTab() {
                             placeholder={`${String.fromCharCode(
                               65 + optIdx
                             )} variant`}
-                            className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs outline-none focus:border-blue-500"
+                            className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs outline-none focus:border-indigo-500"
                           />
                         </div>
                       ))}
@@ -423,10 +497,10 @@ export function AdminQuizzesTab() {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full rounded-xl bg-blue-600 text-white py-3 text-sm font-semibold hover:bg-blue-700 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white py-3.5 text-sm font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                Testni saqlash
+                {editingQuizId ? 'Oʼzgarishlarni saqlash' : 'Testni saqlash'}
               </button>
             </form>
           </div>

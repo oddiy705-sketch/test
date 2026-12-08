@@ -17,7 +17,7 @@ export async function GET(req: Request) {
 
   if (search) {
     query = query.or(
-      `first_name.ilike.%${search}%,last_name.ilike.%${search}%,username.ilike.%${search}%`
+      `first_name.ilike.%${search}%,last_name.ilike.%${search}%,username.ilike.%${search}%,phone_number.ilike.%${search}%`
     );
   }
 

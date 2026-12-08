@@ -2,11 +2,18 @@ import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { getSupabaseAdmin } from '@/lib/supabase';
 
+interface QuestionInput {
+  question_text: string;
+  options: string[];
+  correct_option_index: number;
+}
+
 interface UpdateQuizBody {
   title?: string;
   description?: string;
   time_limit_minutes?: number | null;
   is_published?: boolean;
+  questions?: QuestionInput[];
 }
 
 export async function GET(
@@ -71,18 +78,51 @@ export async function PATCH(
   }
 
   const supabase = getSupabaseAdmin();
-  const { data: quiz, error } = await supabase
-    .from('quizzes')
-    .update(updates)
-    .eq('id', id)
-    .select('*')
-    .single();
+  let quiz = null;
 
-  if (error || !quiz) {
-    return NextResponse.json(
-      { error: `Testni yangilashda xatolik: ${error?.message}` },
-      { status: 500 }
-    );
+  if (Object.keys(updates).length > 0) {
+    const { data, error } = await supabase
+      .from('quizzes')
+      .update(updates)
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (error || !data) {
+      return NextResponse.json(
+        { error: `Testni yangilashda xatolik: ${error?.message}` },
+        { status: 500 }
+      );
+    }
+    quiz = data;
+  } else {
+    const { data, error } = await supabase
+      .from('quizzes')
+      .select('*')
+      .eq('id', id)
+      .single();
+    if (error || !data) {
+      return NextResponse.json({ error: 'Test topilmadi.' }, { status: 404 });
+    }
+    quiz = data;
+  }
+
+  if (Array.isArray(body.questions) && body.questions.length > 0) {
+    await supabase.from('questions').delete().eq('quiz_id', id);
+    const rows = body.questions.map((q, idx) => ({
+      quiz_id: id,
+      question_text: q.question_text.trim(),
+      options: q.options.map((o) => o.trim()),
+      correct_option_index: q.correct_option_index,
+      order_index: idx,
+    }));
+    const { error: qErr } = await supabase.from('questions').insert(rows);
+    if (qErr) {
+      return NextResponse.json(
+        { error: `Savollarni yangilashda xatolik: ${qErr.message}` },
+        { status: 500 }
+      );
+    }
   }
 
   return NextResponse.json({ quiz });

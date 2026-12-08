@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Award, Calendar, Loader2 } from 'lucide-react';
+import { Award, Calendar, Loader2, TrendingUp, CheckCircle } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import type { QuizAttempt } from '@/types';
 
@@ -32,14 +32,14 @@ export function ResultsHistory() {
   if (loading) {
     return (
       <div className="flex justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+        <Loader2 className="w-7 h-7 animate-spin text-indigo-500" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="rounded-xl bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-600">
+      <div className="rounded-2xl bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-600">
         {error}
       </div>
     );
@@ -47,46 +47,85 @@ export function ResultsHistory() {
 
   if (attempts.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-sm text-slate-500">
-        Siz hali birorta test ishlamagansiz.
+      <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 p-10 text-center space-y-2">
+        <Award className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto" />
+        <p className="text-sm font-medium text-slate-500">
+          Siz hali birorta test ishlamagansiz.
+        </p>
       </div>
     );
   }
 
+  const avgPct = Math.round(
+    attempts.reduce(
+      (acc, a) => acc + (a.score / Math.max(a.total_questions, 1)) * 100,
+      0
+    ) / attempts.length
+  );
+
   return (
-    <div className="space-y-3">
-      {attempts.map((a) => {
-        const pct = Math.round(
-          (a.score / Math.max(a.total_questions, 1)) * 100
-        );
-        return (
-          <div
-            key={a.id}
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-center justify-between gap-3"
-          >
-            <div className="min-w-0">
-              <h3 className="font-semibold text-sm truncate">
-                {a.quizzes?.title || 'Test'}
-              </h3>
-              <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
-                <Calendar className="w-3.5 h-3.5" />
-                {new Date(a.completed_at).toLocaleString('uz-UZ', {
-                  day: '2-digit',
-                  month: 'short',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </p>
-            </div>
-            <div className="text-right shrink-0">
-              <div className="inline-flex items-center gap-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 px-3 py-1 text-xs font-bold">
-                <Award className="w-3.5 h-3.5" />
-                {a.score}/{a.total_questions} ({pct}%)
+    <div className="space-y-4">
+      {/* Mini Summary */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-3.5 shadow-sm">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <CheckCircle className="w-4 h-4 text-indigo-500" />
+            Jami urinishlar
+          </div>
+          <div className="text-xl font-extrabold mt-1">{attempts.length}</div>
+        </div>
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-3.5 shadow-sm">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <TrendingUp className="w-4 h-4 text-emerald-500" />
+            Oʼrtacha natija
+          </div>
+          <div className="text-xl font-extrabold mt-1">{avgPct}%</div>
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        {attempts.map((a) => {
+          const pct = Math.round(
+            (a.score / Math.max(a.total_questions, 1)) * 100
+          );
+          const badgeColor =
+            pct >= 80
+              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+              : pct >= 50
+              ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+              : 'bg-rose-500/15 text-rose-600 dark:text-rose-400';
+
+          return (
+            <div
+              key={a.id}
+              className="rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 flex items-center justify-between gap-3 shadow-sm"
+            >
+              <div className="min-w-0">
+                <h3 className="font-semibold text-sm truncate">
+                  {a.quizzes?.title || 'Test'}
+                </h3>
+                <p className="text-xs text-slate-500 flex items-center gap-1 mt-1">
+                  <Calendar className="w-3.5 h-3.5" />
+                  {new Date(a.completed_at).toLocaleString('uz-UZ', {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <div
+                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${badgeColor}`}
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  {a.score}/{a.total_questions} ({pct}%)
+                </div>
               </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
