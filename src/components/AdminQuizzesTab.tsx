@@ -29,9 +29,13 @@ interface DraftQuestion {
 
 interface AdminQuizzesTabProps {
   onDataChange?: () => void;
+  canCreateAndDelete?: boolean;
 }
 
-export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
+export function AdminQuizzesTab({
+  onDataChange,
+  canCreateAndDelete = false,
+}: AdminQuizzesTabProps) {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -462,28 +466,30 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
             Jami {quizzes.length} ta test
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            onChange={handleExcelFile}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3.5 py-2.5 text-xs font-bold hover:bg-emerald-500/20 cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4" /> Excel import
-          </button>
-          <button
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2.5 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> Yangi test
-          </button>
-        </div>
+        {canCreateAndDelete && (
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleExcelFile}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 px-3.5 py-2.5 text-xs font-bold hover:bg-emerald-500/20 cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" /> Excel import
+            </button>
+            <button
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2.5 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Yangi test
+            </button>
+          </div>
+        )}
       </div>
 
       {error && (
@@ -586,12 +592,14 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
                     </>
                   )}
                 </button>
-                <button
-                  onClick={() => deleteQuiz(q.id)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 text-red-600 dark:text-red-400 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Oʼchirish
-                </button>
+                {canCreateAndDelete && (
+                  <button
+                    onClick={() => deleteQuiz(q.id)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 text-red-600 dark:text-red-400 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Oʼchirish
+                  </button>
+                )}
               </div>
             </div>
           ))}

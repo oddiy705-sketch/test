@@ -5,6 +5,12 @@ import {
   TelegramWebAppUser,
   verifyTelegramInitData,
 } from './telegram';
+import {
+  getCookieFromHeader,
+  SUPERADMIN_COOKIE_NAME,
+  SUPERADMIN_TELEGRAM_ID,
+  verifySuperadminToken,
+} from './superadmin';
 import type { AccessStatus, AppUser } from '@/types';
 
 export interface AuthContext {
@@ -25,7 +31,7 @@ function getAdminTelegramIds(): Set<number> {
 
 export function computeAccessStatus(user: AppUser): AccessStatus {
   if (user.is_banned) return 'banned';
-  if (user.role === 'admin') return 'ok';
+  if (user.role === 'superadmin' || user.role === 'admin') return 'ok';
   if (!user.is_active) return 'inactive';
   if (user.approval_status === 'pending') return 'pending_approval';
   if (user.approval_status === 'rejected') return 'rejected';
@@ -50,6 +56,60 @@ export async function authenticateRequest(
 
   const initData = req.headers.get('x-telegram-init-data') || '';
   const devRole = req.headers.get('x-dev-role');
+
+  // Check Superadmin browser cookie session first (when not inside Telegram)
+  if (!initData) {
+    const cookieToken = getCookieFromHeader(
+      req.headers.get('cookie'),
+      SUPERADMIN_COOKIE_NAME
+    );
+    if (cookieToken && verifySuperadminToken(cookieToken)) {
+      const supabase = getSupabaseAdmin();
+      const { data: existingSuper } = await supabase
+        .from('users')
+        .select('*')
+        .eq('telegram_id', SUPERADMIN_TELEGRAM_ID)
+        .maybeSingle<AppUser>();
+
+      let superUser: AppUser | null = existingSuper;
+      if (!superUser) {
+        const { data: createdSuper } = await supabase
+          .from('users')
+          .insert({
+            telegram_id: SUPERADMIN_TELEGRAM_ID,
+            username: 'superadmin',
+            first_name: 'Superadmin',
+            last_name: '',
+            role: 'superadmin',
+            approval_status: 'approved',
+            is_active: true,
+            is_banned: false,
+          })
+          .select('*')
+          .single<AppUser>();
+        superUser = createdSuper;
+      } else if (superUser.role !== 'superadmin') {
+        const { data: updatedSuper } = await supabase
+          .from('users')
+          .update({ role: 'superadmin', is_active: true, is_banned: false })
+          .eq('id', superUser.id)
+          .select('*')
+          .single<AppUser>();
+        superUser = updatedSuper;
+      }
+
+      if (superUser) {
+        return {
+          ok: true,
+          ctx: {
+            user: superUser,
+            accessStatus: 'ok',
+            groupChecked: false,
+          },
+        };
+      }
+    }
+  }
 
   let tgUser: TelegramWebAppUser | null = null;
   let isDevBypass = false;
@@ -225,11 +285,31 @@ export async function requireAdmin(req: Request) {
   const auth = await authenticateRequest(req);
   if (!auth.ok) return auth;
 
-  if (auth.ctx.user.role !== 'admin' || auth.ctx.user.is_banned) {
+  if (
+    (auth.ctx.user.role !== 'admin' && auth.ctx.user.role !== 'superadmin') ||
+    auth.ctx.user.is_banned
+  ) {
     return {
       ok: false as const,
       response: NextResponse.json(
         { error: 'Faqat adminlar uchun ruxsat berilgan.' },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return auth;
+}
+
+export async function requireSuperadmin(req: Request) {
+  const auth = await authenticateRequest(req);
+  if (!auth.ok) return auth;
+
+  if (auth.ctx.user.role !== 'superadmin' || auth.ctx.user.is_banned) {
+    return {
+      ok: false as const,
+      response: NextResponse.json(
+        { error: 'Faqat Superadmin uchun ruxsat berilgan.' },
         { status: 403 }
       ),
     };

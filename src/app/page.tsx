@@ -498,12 +498,21 @@ export default function HomePage() {
         {activeTab === 'rating' && (
           <LeaderboardTab currentUserId={user.id} />
         )}
-        {activeTab === 'admin_quizzes' && user.role === 'admin' && (
-          <AdminQuizzesTab onDataChange={loadAdminStats} />
-        )}
-        {activeTab === 'admin_users' && user.role === 'admin' && (
-          <AdminUsersTab currentUserId={user.id} onDataChange={loadAdminStats} />
-        )}
+        {activeTab === 'admin_quizzes' &&
+          (user.role === 'admin' || user.role === 'superadmin') && (
+            <AdminQuizzesTab
+              onDataChange={loadAdminStats}
+              canCreateAndDelete={user.role === 'superadmin'}
+            />
+          )}
+        {activeTab === 'admin_users' &&
+          (user.role === 'admin' || user.role === 'superadmin') && (
+            <AdminUsersTab
+              currentUserId={user.id}
+              currentUserRole={user.role}
+              onDataChange={loadAdminStats}
+            />
+          )}
       </main>
 
       {/* Floating Glassmorphic Bottom Navigation */}

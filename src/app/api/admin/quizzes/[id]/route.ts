@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdmin, requireSuperadmin } from '@/lib/auth';
 import { getSupabaseAdmin } from '@/lib/supabase';
 
 interface QuestionInput {
@@ -172,7 +172,7 @@ export async function DELETE(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = await requireAdmin(req);
+  const auth = await requireSuperadmin(req);
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;

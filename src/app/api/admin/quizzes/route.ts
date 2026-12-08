@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { requireAdmin } from '@/lib/auth';
+import { requireAdmin, requireSuperadmin } from '@/lib/auth';
 import { getSupabaseAdmin } from '@/lib/supabase';
 
 interface CreateQuestionInput {
@@ -53,7 +53,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireAdmin(req);
+  const auth = await requireSuperadmin(req);
   if (!auth.ok) return auth.response;
 
   let body: CreateQuizBody;

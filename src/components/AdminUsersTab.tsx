@@ -15,16 +15,21 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
-import type { AppUser } from '@/types';
+import type { AppUser, UserRole } from '@/types';
 
 interface AdminUsersTabProps {
   currentUserId: string;
+  currentUserRole?: UserRole;
   onDataChange?: () => void;
 }
 
-type UserFilter = 'all' | 'pending' | 'rejected' | 'active' | 'inactive' | 'banned';
+type UserFilter = 'all' | 'admins' | 'pending' | 'rejected' | 'active' | 'inactive' | 'banned';
 
-export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProps) {
+export function AdminUsersTab({
+  currentUserId,
+  currentUserRole = 'admin',
+  onDataChange,
+}: AdminUsersTabProps) {
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -171,7 +176,11 @@ export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProp
     (u) => u.role !== 'admin' && u.approval_status === 'rejected'
   ).length;
 
+  const isSuperadmin = currentUserRole === 'superadmin';
+  const adminsCount = users.filter((u) => u.role === 'admin').length;
+
   const filteredUsers = users.filter((u) => {
+    if (filter === 'admins') return u.role === 'admin';
     if (filter === 'pending')
       return u.role !== 'admin' && u.approval_status === 'pending';
     if (filter === 'rejected')
@@ -185,6 +194,9 @@ export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProp
 
   const filterChips: { id: UserFilter; label: string; count?: number }[] = [
     { id: 'all', label: 'Barchasi', count: users.length },
+    ...(isSuperadmin
+      ? [{ id: 'admins' as const, label: 'Adminlar', count: adminsCount }]
+      : []),
     { id: 'pending', label: 'Kutilmoqda', count: pendingCount },
     { id: 'rejected', label: 'Rad etilganlar', count: rejectedCount },
     { id: 'active', label: 'Faol' },
@@ -448,7 +460,7 @@ export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProp
                     </button>
                   )}
 
-                  {!isSelf && (
+                  {!isSelf && isSuperadmin && (
                     <button
                       disabled={isBusy}
                       onClick={() =>

@@ -13,7 +13,12 @@ export async function GET(req: Request) {
   let query = supabase
     .from('users')
     .select('*')
+    .neq('role', 'superadmin')
     .order('created_at', { ascending: false });
+
+  if (auth.ctx.user.role !== 'superadmin') {
+    query = query.eq('role', 'user');
+  }
 
   if (search) {
     query = query.or(

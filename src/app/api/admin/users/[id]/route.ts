@@ -72,6 +72,36 @@ export async function PATCH(
   }
 
   const supabase = getSupabaseAdmin();
+  const { data: targetUser } = await supabase
+    .from('users')
+    .select('id, role')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!targetUser) {
+    return NextResponse.json(
+      { error: 'Foydalanuvchi topilmadi.' },
+      { status: 404 }
+    );
+  }
+
+  if (targetUser.role === 'superadmin') {
+    return NextResponse.json(
+      { error: 'Superadminni tahrirlash mumkin emas.' },
+      { status: 403 }
+    );
+  }
+
+  if (
+    auth.ctx.user.role !== 'superadmin' &&
+    (targetUser.role === 'admin' || body.role !== undefined)
+  ) {
+    return NextResponse.json(
+      { error: 'Adminlarni faqat Superadmin boshqara oladi.' },
+      { status: 403 }
+    );
+  }
+
   const { data: user, error } = await supabase
     .from('users')
     .update(updates)
@@ -105,6 +135,33 @@ export async function DELETE(
   }
 
   const supabase = getSupabaseAdmin();
+  const { data: targetUser } = await supabase
+    .from('users')
+    .select('id, role')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!targetUser) {
+    return NextResponse.json(
+      { error: 'Foydalanuvchi topilmadi.' },
+      { status: 404 }
+    );
+  }
+
+  if (targetUser.role === 'superadmin') {
+    return NextResponse.json(
+      { error: 'Superadminni oʼchirish mumkin emas.' },
+      { status: 403 }
+    );
+  }
+
+  if (auth.ctx.user.role !== 'superadmin' && targetUser.role === 'admin') {
+    return NextResponse.json(
+      { error: 'Adminni faqat Superadmin oʼchira oladi.' },
+      { status: 403 }
+    );
+  }
+
   const { data: user, error } = await supabase
     .from('users')
     .update({
