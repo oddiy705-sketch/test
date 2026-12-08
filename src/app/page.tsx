@@ -65,7 +65,7 @@ export default function HomePage() {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [quizSearch, setQuizSearch] = useState('');
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
-  const [quizzesLoading, setQuizzesLoading] = useState(false);
+  const [quizzesLoading, setQuizzesLoading] = useState(true);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
   const [nowMs, setNowMs] = useState<number>(0);
@@ -442,8 +442,14 @@ export default function HomePage() {
             )}
 
             {quizzesLoading ? (
-              <div className="flex justify-center py-12">
-                <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+              <div className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-8 space-y-3 text-center shadow-sm">
+                <Loader2 className="w-7 h-7 animate-spin text-indigo-600 mx-auto" />
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Testlar yuklanmoqda...
+                </p>
+                <div className="w-full max-w-xs mx-auto h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-indigo-600 to-blue-500 animate-pulse" />
+                </div>
               </div>
             ) : filteredQuizzes.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 p-10 text-center text-sm text-slate-500">
