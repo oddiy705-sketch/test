@@ -297,11 +297,10 @@ export default function SuperadminPage() {
         <div className="max-w-md mx-auto rounded-3xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800/80 shadow-xl shadow-slate-900/10 dark:shadow-black/50 flex items-center justify-around px-2 py-2">
           <button
             onClick={() => setActiveTab('quizzes')}
-            className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'quizzes'
+            className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${activeTab === 'quizzes'
                 ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
+              }`}
           >
             <FilePlus2 className="w-5 h-5" />
             Quizlar
@@ -309,11 +308,10 @@ export default function SuperadminPage() {
 
           <button
             onClick={() => setActiveTab('users')}
-            className={`relative flex flex-col items-center gap-1 px-4 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'users'
+            className={`relative flex flex-col items-center gap-1 px-4 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${activeTab === 'users'
                 ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
+              }`}
           >
             <Users className="w-5 h-5" />
             Admin & Userlar
@@ -326,11 +324,10 @@ export default function SuperadminPage() {
 
           <button
             onClick={() => setActiveTab('rating')}
-            className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'rating'
+            className={`flex flex-col items-center gap-1 px-4 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${activeTab === 'rating'
                 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
+              }`}
           >
             <Trophy className="w-5 h-5" />
             Reyting

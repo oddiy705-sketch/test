@@ -545,6 +545,17 @@ export default function HomePage() {
                             {q.description}
                           </p>
                         )}
+                        {user.role === 'user' && q.last_attempt && (
+                          <p
+                            className={`text-xs font-semibold mt-1.5 ${
+                              q.last_attempt.score_100 >= (q.passing_score ?? 60)
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            }`}
+                          >
+                            Oxirgi natijangiz: {q.last_attempt.score} ta toʼgʼri javob ({q.last_attempt.score_100} ball)
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between pt-1">

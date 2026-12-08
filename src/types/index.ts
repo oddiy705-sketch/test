@@ -54,6 +54,11 @@ export interface Quiz {
   created_at: string;
   updated_at: string;
   question_count?: number;
+  last_attempt?: {
+    score: number;
+    total_questions: number;
+    score_100: number;
+  } | null;
 }
 
 export interface Question {

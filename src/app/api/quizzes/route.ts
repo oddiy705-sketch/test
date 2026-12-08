@@ -17,19 +17,42 @@ export async function GET(req: Request) {
     allowedFolderIds = new Set((uf || []).map((r) => r.folder_id as string));
   }
 
-  const { data: quizzes, error } = await supabase
-    .from('quizzes')
-    .select(
-      'id, folder_id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at, questions(count), quiz_folders(name)'
-    )
-    .eq('is_published', true)
-    .order('created_at', { ascending: true });
+  const [{ data: quizzes, error }, { data: myAttempts }] = await Promise.all([
+    supabase
+      .from('quizzes')
+      .select(
+        'id, folder_id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at, questions(count), quiz_folders(name)'
+      )
+      .eq('is_published', true)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('quiz_attempts')
+      .select('quiz_id, score, total_questions')
+      .eq('user_id', auth.ctx.user.id)
+      .order('completed_at', { ascending: false }),
+  ]);
 
   if (error) {
     return NextResponse.json(
       { error: `Testlarni yuklashda xatolik: ${error.message}` },
       { status: 500 }
     );
+  }
+
+  const latestByQuiz = new Map<
+    string,
+    { score: number; total_questions: number; score_100: number }
+  >();
+  for (const a of myAttempts || []) {
+    if (!latestByQuiz.has(a.quiz_id)) {
+      latestByQuiz.set(a.quiz_id, {
+        score: a.score,
+        total_questions: a.total_questions,
+        score_100: Math.round(
+          (a.score / Math.max(a.total_questions, 1)) * 100
+        ),
+      });
+    }
   }
 
   const formatted = (quizzes || [])
@@ -53,6 +76,7 @@ export async function GET(req: Request) {
         is_published: q.is_published,
         created_at: q.created_at,
         question_count: countArr?.[0]?.count ?? 0,
+        last_attempt: latestByQuiz.get(q.id) ?? null,
       };
     });
 
