@@ -88,3 +88,40 @@ export async function PATCH(
 
   return NextResponse.json({ user });
 }
+
+export async function DELETE(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  if (id === auth.ctx.user.id) {
+    return NextResponse.json(
+      { error: 'Oʼzingizni oʼchira olmaysiz.' },
+      { status: 400 }
+    );
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data: user, error } = await supabase
+    .from('users')
+    .update({
+      is_active: false,
+      subscription_expires_at: null,
+      role: 'user',
+    })
+    .eq('id', id)
+    .select('*')
+    .single();
+
+  if (error || !user) {
+    return NextResponse.json(
+      { error: `Foydalanuvchini oʼchirishda xatolik: ${error?.message}` },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ user });
+}

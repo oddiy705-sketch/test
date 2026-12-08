@@ -26,9 +26,9 @@ function getAdminTelegramIds(): Set<number> {
 export function computeAccessStatus(user: AppUser): AccessStatus {
   if (user.is_banned) return 'banned';
   if (user.role === 'admin') return 'ok';
+  if (!user.is_active) return 'inactive';
   if (user.approval_status === 'pending') return 'pending_approval';
   if (user.approval_status === 'rejected') return 'rejected';
-  if (!user.is_active) return 'inactive';
   if (
     !user.subscription_expires_at ||
     new Date(user.subscription_expires_at).getTime() <= Date.now()

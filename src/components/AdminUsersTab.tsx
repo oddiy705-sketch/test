@@ -12,6 +12,7 @@ import {
   X,
   Phone,
   Users,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import type { AppUser } from '@/types';
@@ -82,6 +83,31 @@ export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Yangilashda xatolik');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const deleteUser = async (userId: string) => {
+    if (
+      !confirm(
+        'Haqiqatan ham bu foydalanuvchini oʼchirmoqchimisiz? Oʼchirilgan foydalanuvchi nofaol holatga oʼtkaziladi.'
+      )
+    ) {
+      return;
+    }
+    setBusyId(userId);
+    setError(null);
+    try {
+      const data = await apiFetch<{ user: AppUser }>(
+        `/api/admin/users/${userId}`,
+        { method: 'DELETE' }
+      );
+      setUsers((prev) =>
+        prev.map((u) => (u.id === userId ? data.user : u))
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Oʼchirishda xatolik');
     } finally {
       setBusyId(null);
     }
@@ -407,6 +433,17 @@ export function AdminUsersTab({ currentUserId }: AdminUsersTabProps) {
                     >
                       <Shield className="w-3.5 h-3.5" />
                       {u.role === 'admin' ? 'User' : 'Admin'}
+                    </button>
+                  )}
+
+                  {!isSelf && u.is_active && (
+                    <button
+                      disabled={isBusy}
+                      onClick={() => deleteUser(u.id)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400 px-3 py-1.5 text-xs font-semibold hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Oʼchirish
                     </button>
                   )}
                 </div>
