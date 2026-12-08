@@ -303,12 +303,27 @@ export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProp
                         )}
                       </div>
                       <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5 flex-wrap">
-                        <span>
-                          {u.username ? `@${u.username}` : `ID: ${u.telegram_id}`}
-                        </span>
+                        {u.username ? (
+                          <a
+                            href={`https://t.me/${u.username}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
+                          >
+                            @{u.username}
+                          </a>
+                        ) : (
+                          <span>ID: {u.telegram_id}</span>
+                        )}
                         {u.phone_number && (
                           <a
-                            href={`tel:${u.phone_number}`}
+                            href={
+                              u.username
+                                ? `https://t.me/${u.username}`
+                                : `https://t.me/${u.phone_number}`
+                            }
+                            target="_blank"
+                            rel="noreferrer"
                             className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
                           >
                             <Phone className="w-3 h-3" />

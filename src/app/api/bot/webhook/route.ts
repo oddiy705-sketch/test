@@ -168,7 +168,11 @@ export async function POST(req: Request) {
           cq.message.message_id,
           `✅ <b>Tasdiqlandi (${days} kun)</b>\n\n` +
             `👤 Oʼquvchi: <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n` +
-            `📞 Telefon: <code>${escapeHtml(student.phone_number || '—')}</code>\n` +
+            `📞 Telefon: ${
+              student.phone_number
+                ? `<a href="tg://user?id=${student.telegram_id}">${escapeHtml(student.phone_number)}</a>`
+                : '—'
+            }\n` +
             `🔗 Telegram: ${
               student.username
                 ? `@${escapeHtml(student.username)}`
@@ -200,7 +204,11 @@ export async function POST(req: Request) {
           cq.message.message_id,
           `❌ <b>Rad etildi</b>\n\n` +
             `👤 Oʼquvchi: <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n` +
-            `📞 Telefon: <code>${escapeHtml(student.phone_number || '—')}</code>`
+            `📞 Telefon: ${
+              student.phone_number
+                ? `<a href="tg://user?id=${student.telegram_id}">${escapeHtml(student.phone_number)}</a>`
+                : '—'
+            }`
         );
       }
 
@@ -341,13 +349,13 @@ export async function POST(req: Request) {
 
     if (student) {
       const tgLink = student.username
-        ? `@${escapeHtml(student.username)}`
-        : `<a href="tg://user?id=${student.telegram_id}">Telegram profil</a>`;
+        ? `@${escapeHtml(student.username)} (<a href="tg://user?id=${student.telegram_id}">Profil</a>)`
+        : `Username yoʼq (<a href="tg://user?id=${student.telegram_id}">Profil</a>)`;
 
       const adminText =
         `📩 <b>Yangi oʼquvchi ruxsat soʼramoqda!</b>\n\n` +
         `👤 Ism: <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n` +
-        `📞 Telefon: <code>${escapeHtml(phone)}</code>\n` +
+        `📞 Telefon: <a href="tg://user?id=${student.telegram_id}">${escapeHtml(phone)}</a>\n` +
         `🔗 Telegram: ${tgLink}\n\n` +
         `Ushbu oʼquvchiga test ishlashga ruxsat berasizmi?`;
 
