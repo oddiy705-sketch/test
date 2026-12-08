@@ -536,17 +536,19 @@ export default function HomePage() {
             Testlar
           </button>
 
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${
-              activeTab === 'history'
-                ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-            }`}
-          >
-            <History className="w-5 h-5" />
-            Natijalar
-          </button>
+          {user.role === 'user' && (
+            <button
+              onClick={() => setActiveTab('history')}
+              className={`flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${
+                activeTab === 'history'
+                  ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
+                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              }`}
+            >
+              <History className="w-5 h-5" />
+              Natijalar
+            </button>
+          )}
 
           <button
             onClick={() => setActiveTab('rating')}
