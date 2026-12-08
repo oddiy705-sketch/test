@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import { getSupabaseAdmin } from '@/lib/supabase';
+import { sendTelegramMessage } from '@/lib/telegram';
+import { SUPERADMIN_TELEGRAM_ID } from '@/lib/superadmin';
 import type { ApprovalStatus, UserRole } from '@/types';
 
 interface UpdateUserBody {
@@ -74,7 +76,7 @@ export async function PATCH(
   const supabase = getSupabaseAdmin();
   const { data: targetUser } = await supabase
     .from('users')
-    .select('id, role')
+    .select('id, role, approval_status, telegram_id')
     .eq('id', id)
     .maybeSingle();
 
@@ -116,6 +118,43 @@ export async function PATCH(
     );
   }
 
+  // Notify student via Telegram bot when approved or rejected from the web/Mini App panel
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  if (
+    botToken &&
+    targetUser.telegram_id &&
+    targetUser.telegram_id !== SUPERADMIN_TELEGRAM_ID &&
+    body.approval_status &&
+    body.approval_status !== targetUser.approval_status
+  ) {
+    if (body.approval_status === 'approved') {
+      await sendTelegramMessage(
+        botToken,
+        targetUser.telegram_id,
+        `🎉 <b>Tabriklaymiz!</b>\n\nOʼqituvchi sizga testlarni ishlash uchun ruxsat berdi.\nQuyidagi tugmani bosib testlarni boshlashingiz mumkin:`,
+        appUrl
+          ? {
+              inline_keyboard: [
+                [
+                  {
+                    text: '🚀 Testlarni ochish',
+                    web_app: { url: appUrl.replace(/\/$/, '') },
+                  },
+                ],
+              ],
+            }
+          : undefined
+      );
+    } else if (body.approval_status === 'rejected') {
+      await sendTelegramMessage(
+        botToken,
+        targetUser.telegram_id,
+        `❌ Kechirasiz, oʼqituvchi tomonidan testlarga kirish soʼrovingiz rad etildi.`
+      );
+    }
+  }
+
   return NextResponse.json({ user });
 }
 
@@ -137,7 +176,7 @@ export async function DELETE(
   const supabase = getSupabaseAdmin();
   const { data: targetUser } = await supabase
     .from('users')
-    .select('id, role')
+    .select('id, role, approval_status, telegram_id')
     .eq('id', id)
     .maybeSingle();
 
