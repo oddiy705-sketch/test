@@ -318,12 +318,17 @@ export async function POST(req: Request) {
       await sendTelegramMessage(
         botToken,
         msg.chat.id,
-        `✅ Telefon raqamingiz saqlandi. Sizda ruxsat mavjud:`,
-        {
-          remove_keyboard: true,
-          ...(appUrl ? buildMiniAppKeyboard(appUrl, '📝 Testlarni ochish') : {}),
-        }
+        `✅ Telefon raqamingiz saqlandi.`,
+        { remove_keyboard: true }
       );
+      if (appUrl && student.is_active) {
+        await sendTelegramMessage(
+          botToken,
+          msg.chat.id,
+          `Testlarni boshlash uchun quyidagi tugmani bosing:`,
+          buildMiniAppKeyboard(appUrl, '📝 Testlarni ochish')
+        );
+      }
       return NextResponse.json({ ok: true });
     }
 
@@ -386,7 +391,7 @@ export async function POST(req: Request) {
       await sendTelegramMessage(
         botToken,
         msg.chat.id,
-        `Assalomu alaykum, <b>${from.first_name}</b> (Oʼqituvchi / Admin)!\n\nBoshqaruv panelini ochish uchun tugmani bosing:`,
+        `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b> (Oʼqituvchi / Admin)!\n\nBoshqaruv panelini ochish uchun tugmani bosing:`,
         appUrl ? buildMiniAppKeyboard(appUrl, '🛠 Admin Panelni ochish') : undefined
       );
       return NextResponse.json({ ok: true });
@@ -407,11 +412,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (user && !user.is_active) {
+      await sendTelegramMessage(
+        botToken,
+        msg.chat.id,
+        '⏸ Sizning hisobingiz nofaol holatda. Faollashtirish uchun oʼqituvchiga murojaat qiling.'
+      );
+      return NextResponse.json({ ok: true });
+    }
+
     if (user && user.approval_status === 'approved') {
       await sendTelegramMessage(
         botToken,
         msg.chat.id,
-        `Assalomu alaykum, <b>${from.first_name}</b>!\n\nTestlarni ishlash uchun quyidagi tugmani bosing:`,
+        `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b>!\n\nTestlarni ishlash uchun quyidagi tugmani bosing:`,
         appUrl ? buildMiniAppKeyboard(appUrl, '📝 Testlarni ochish') : undefined
       );
       return NextResponse.json({ ok: true });
@@ -446,7 +460,7 @@ export async function POST(req: Request) {
     await sendTelegramMessage(
       botToken,
       msg.chat.id,
-      `Assalomu alaykum, <b>${from.first_name}</b>!\n\nTestlarni ishlash uchun avval telefon raqamingizni roʼyxatdan oʼtkazing. Pastdagi tugmani bosing:`,
+      `Assalomu alaykum, <b>${escapeHtml(from.first_name)}</b>!\n\nTestlarni ishlash uchun avval telefon raqamingizni roʼyxatdan oʼtkazing. Pastdagi tugmani bosing:`,
       {
         keyboard: [
           [{ text: '📱 Telefon raqamni yuborish', request_contact: true }],

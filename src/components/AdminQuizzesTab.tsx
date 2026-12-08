@@ -108,10 +108,13 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
         data.questions.length > 0
           ? data.questions.map((q) => ({
               question_text: q.question_text,
-              options:
-                q.options.length >= 2
-                  ? q.options
-                  : [...q.options, '', ''].slice(0, 4),
+              options: [
+                ...q.options,
+                '',
+                '',
+                '',
+                '',
+              ].slice(0, Math.max(4, q.options.length)),
               correct_option_index: q.correct_option_index ?? 0,
             }))
           : [
