@@ -76,7 +76,7 @@ export default function HomePage() {
       document.documentElement.classList.toggle('dark', isDark);
     }
     try {
-      localStorage.setItem('quiz_theme', isDark ? 'dark' : 'light');
+      localStorage.setItem('quiz_theme_v2', isDark ? 'dark' : 'light');
     } catch {
       // ignore storage errors
     }
@@ -136,7 +136,7 @@ export default function HomePage() {
     // Default to Light mode unless user explicitly saved 'dark'
     let initialDark = false;
     try {
-      const saved = localStorage.getItem('quiz_theme');
+      const saved = localStorage.getItem('quiz_theme_v2');
       if (saved === 'dark') {
         initialDark = true;
       }
