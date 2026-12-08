@@ -21,6 +21,8 @@ import {
   Bell,
   Trophy,
   Folder,
+  ChevronRight,
+  ArrowLeft,
 } from 'lucide-react';
 import {
   apiFetch,
@@ -62,6 +64,7 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState<Tab>('quizzes');
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [quizSearch, setQuizSearch] = useState('');
+  const [openFolderId, setOpenFolderId] = useState<string | null>(null);
   const [quizzesLoading, setQuizzesLoading] = useState(false);
   const [activeQuizId, setActiveQuizId] = useState<string | null>(null);
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
@@ -446,57 +449,133 @@ export default function HomePage() {
               <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 p-10 text-center text-sm text-slate-500">
                 Hozircha faol testlar topilmadi.
               </div>
-            ) : (
-              <div className="space-y-3">
-                {filteredQuizzes.map((q) => (
-                  <div
-                    key={q.id}
-                    className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 shadow-sm hover:shadow-md transition flex flex-col gap-3"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-bold text-base">{q.title}</h3>
-                        {q.folder_name && (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 text-[11px] font-bold">
-                            <Folder className="w-3 h-3" /> {q.folder_name}
-                          </span>
-                        )}
-                      </div>
-                      {q.description && (
-                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                          {q.description}
-                        </p>
-                      )}
-                    </div>
+            ) : (() => {
+              // Build unique folder list from quizzes
+              const folderMap = new Map<string, { id: string; name: string; count: number }>();
+              for (const q of filteredQuizzes) {
+                if (q.folder_id && q.folder_name) {
+                  const curr = folderMap.get(q.folder_id);
+                  if (curr) {
+                    curr.count += 1;
+                  } else {
+                    folderMap.set(q.folder_id, {
+                      id: q.folder_id,
+                      name: q.folder_name,
+                      count: 1,
+                    });
+                  }
+                }
+              }
+              const folderList = Array.from(folderMap.values());
+              const isSearching = quizSearch.trim().length > 0;
+              const activeFolder = openFolderId
+                ? folderMap.get(openFolderId) || null
+                : null;
 
-                    <div className="flex items-center justify-between pt-1">
-                      <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 font-medium">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1">
-                          <HelpCircle className="w-3.5 h-3.5 text-indigo-500" />
-                          {q.question_count ?? 0} ta savol
-                        </span>
-                        {q.time_limit_minutes && (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1">
-                            <Clock className="w-3.5 h-3.5 text-amber-500" />
-                            {q.time_limit_minutes} daq
-                          </span>
-                        )}
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1">
-                          Oʼtish: {q.passing_score ?? 60} ball
-                        </span>
-                      </div>
+              const quizzesToShow = isSearching
+                ? filteredQuizzes
+                : activeFolder
+                ? filteredQuizzes.filter((q) => q.folder_id === activeFolder.id)
+                : folderList.length > 0
+                ? filteredQuizzes.filter((q) => !q.folder_id)
+                : filteredQuizzes;
 
+              return (
+                <div className="space-y-3">
+                  {/* Back button when inside a folder */}
+                  {!isSearching && activeFolder && (
+                    <div className="flex items-center justify-between gap-2">
                       <button
-                        onClick={() => setActiveQuizId(q.id)}
-                        className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+                        onClick={() => setOpenFolderId(null)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                       >
-                        <Play className="w-3.5 h-3.5 fill-current" /> Boshlash
+                        <ArrowLeft className="w-3.5 h-3.5" /> Papkalarga qaytish
                       </button>
+                      <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-3 py-1.5 text-xs font-bold">
+                        <Folder className="w-3.5 h-3.5" /> {activeFolder.name}
+                      </span>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  )}
+
+                  {/* Folder Cards at root level */}
+                  {!isSearching && !activeFolder && folderList.length > 0 && (
+                    <div className="space-y-2.5">
+                      {folderList.map((f) => (
+                        <button
+                          key={f.id}
+                          onClick={() => setOpenFolderId(f.id)}
+                          className="w-full text-left rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 shadow-sm hover:shadow-md transition flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99]"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="h-11 w-11 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                              <Folder className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="font-bold text-sm truncate">
+                                {f.name}
+                              </h3>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {f.count} ta test
+                              </p>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-5 h-5 text-slate-400 shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Quiz Cards */}
+                  {quizzesToShow.map((q) => (
+                    <div
+                      key={q.id}
+                      className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 shadow-sm hover:shadow-md transition flex flex-col gap-3"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-bold text-base">{q.title}</h3>
+                          {q.folder_name && (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 text-[11px] font-bold">
+                              <Folder className="w-3 h-3" /> {q.folder_name}
+                            </span>
+                          )}
+                        </div>
+                        {q.description && (
+                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                            {q.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 font-medium">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1">
+                            <HelpCircle className="w-3.5 h-3.5 text-indigo-500" />
+                            {q.question_count ?? 0} ta savol
+                          </span>
+                          {q.time_limit_minutes && (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1">
+                              <Clock className="w-3.5 h-3.5 text-amber-500" />
+                              {q.time_limit_minutes} daq
+                            </span>
+                          )}
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1">
+                            Oʼtish: {q.passing_score ?? 60} ball
+                          </span>
+                        </div>
+
+                        <button
+                          onClick={() => setActiveQuizId(q.id)}
+                          className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white px-4 py-2 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 active:scale-[0.98] transition cursor-pointer"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" /> Boshlash
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         )}
 
