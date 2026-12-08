@@ -239,23 +239,14 @@ export async function DELETE(
     );
   }
 
-  const { data: user, error } = await supabase
-    .from('users')
-    .update({
-      is_active: false,
-      subscription_expires_at: null,
-      role: 'user',
-    })
-    .eq('id', id)
-    .select('*')
-    .single();
+  const { error } = await supabase.from('users').delete().eq('id', id);
 
-  if (error || !user) {
+  if (error) {
     return NextResponse.json(
-      { error: `Foydalanuvchini oʼchirishda xatolik: ${error?.message}` },
+      { error: `Foydalanuvchini oʼchirishda xatolik: ${error.message}` },
       { status: 500 }
     );
   }
 
-  return NextResponse.json({ user });
+  return NextResponse.json({ ok: true });
 }

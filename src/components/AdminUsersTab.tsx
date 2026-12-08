@@ -112,7 +112,7 @@ export function AdminUsersTab({
   const deleteUser = async (userId: string) => {
     if (
       !confirm(
-        'Haqiqatan ham bu foydalanuvchini oʼchirmoqchimisiz? Oʼchirilgan foydalanuvchi nofaol holatga oʼtkaziladi.'
+        'Haqiqatan ham bu foydalanuvchini bazadan butunlay oʼchirmoqchimisiz?'
       )
     ) {
       return;
@@ -120,13 +120,8 @@ export function AdminUsersTab({
     setBusyId(userId);
     setError(null);
     try {
-      const data = await apiFetch<{ user: AppUser }>(
-        `/api/admin/users/${userId}`,
-        { method: 'DELETE' }
-      );
-      setUsers((prev) =>
-        prev.map((u) => (u.id === userId ? data.user : u))
-      );
+      await apiFetch(`/api/admin/users/${userId}`, { method: 'DELETE' });
+      setUsers((prev) => prev.filter((u) => u.id !== userId));
       onDataChange?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Oʼchirishda xatolik');
@@ -560,7 +555,7 @@ export function AdminUsersTab({
                     </button>
                   )}
 
-                  {!isSelf && u.is_active && (
+                  {!isSelf && (isSuperadmin || u.role === 'user') && (
                     <button
                       disabled={isBusy}
                       onClick={() => deleteUser(u.id)}
