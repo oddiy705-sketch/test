@@ -129,16 +129,12 @@ export default function HomePage() {
       tg.expand();
     }
 
-    // Initialize theme: localStorage -> Telegram colorScheme -> system
+    // Default to Light mode unless user explicitly saved 'dark'
     let initialDark = false;
     try {
       const saved = localStorage.getItem('quiz_theme');
-      if (saved === 'dark' || saved === 'light') {
-        initialDark = saved === 'dark';
-      } else if (tg?.colorScheme) {
-        initialDark = tg.colorScheme === 'dark';
-      } else {
-        initialDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark') {
+        initialDark = true;
       }
     } catch {
       initialDark = false;
@@ -270,6 +266,8 @@ export default function HomePage() {
       <div className="flex-1 flex flex-col max-w-2xl w-full mx-auto">
         <QuizRunner
           quizId={activeQuizId}
+          darkMode={darkMode}
+          onToggleTheme={() => applyTheme(!darkMode)}
           onExit={() => {
             setActiveQuizId(null);
             loadQuizzes();

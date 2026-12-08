@@ -17,12 +17,16 @@ import {
   EyeOff,
   RotateCcw,
   Play,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import type { AttemptAnswer, Question, Quiz } from '@/types';
 
 interface QuizRunnerProps {
   quizId: string;
+  darkMode?: boolean;
+  onToggleTheme?: () => void;
   onExit: () => void;
 }
 
@@ -73,7 +77,12 @@ function buildOptionOrders(
   return orders;
 }
 
-export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
+export function QuizRunner({
+  quizId,
+  darkMode = false,
+  onToggleTheme,
+  onExit,
+}: QuizRunnerProps) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [checkingQId, setCheckingQId] = useState<string | null>(null);
@@ -236,6 +245,24 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
   const handleSelectOption = async (question: Question, optIdx: number) => {
     // Lock if already answered or currently checking
     if (checkedMap[question.id] || checkingQId === question.id) return;
+
+    // Instant client-side check when correct_option_index is preloaded (0ms!)
+    if (typeof question.correct_option_index === 'number') {
+      const isCorrect = optIdx === question.correct_option_index;
+      const res: CheckResponse = {
+        question_id: question.id,
+        selected_index: optIdx,
+        correct_index: question.correct_option_index,
+        is_correct: isCorrect,
+      };
+      setAnswers((prev) => ({ ...prev, [question.id]: optIdx }));
+      setCheckedMap((prev) => ({ ...prev, [question.id]: res }));
+      showToast(
+        isCorrect ? '✅ Toʼgʼri javob!' : '❌ Notoʼgʼri javob!',
+        isCorrect
+      );
+      return;
+    }
 
     setCheckingQId(question.id);
     try {
@@ -583,7 +610,7 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
       )}
 
       {/* Top Bar */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <button
           onClick={onExit}
           className="inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
@@ -591,18 +618,34 @@ export function QuizRunner({ quizId, onExit }: QuizRunnerProps) {
           <ArrowLeft className="w-3.5 h-3.5" /> Chiqish
         </button>
 
-        {secondsLeft !== null && (
-          <div
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-sm ${
-              secondsLeft < 60
-                ? 'bg-rose-500 text-white animate-pulse'
-                : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            {formatTime(secondsLeft)}
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          {secondsLeft !== null && (
+            <div
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-sm ${
+                secondsLeft < 60
+                  ? 'bg-rose-500 text-white animate-pulse'
+                  : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5" />
+              {formatTime(secondsLeft)}
+            </div>
+          )}
+
+          {onToggleTheme && (
+            <button
+              onClick={onToggleTheme}
+              title={darkMode ? 'Kunduzgi rejim' : 'Tungi rejim'}
+              className="h-8 w-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-600 dark:text-amber-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            >
+              {darkMode ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Circular Question Navigator (Yellow = unanswered, White = current, Green = correct, Red = wrong) */}

@@ -87,10 +87,8 @@ export default function SuperadminPage() {
     let initialDark = false;
     try {
       const saved = localStorage.getItem('quiz_theme');
-      if (saved === 'dark' || saved === 'light') {
-        initialDark = saved === 'dark';
-      } else {
-        initialDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (saved === 'dark') {
+        initialDark = true;
       }
     } catch {
       initialDark = false;
