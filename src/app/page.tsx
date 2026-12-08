@@ -639,7 +639,9 @@ export default function HomePage() {
           </div>
         )}
 
-        {activeTab === 'history' && <ResultsHistory />}
+        {activeTab === 'history' && (
+          <ResultsHistory onRetake={(qid) => setActiveQuizId(qid)} />
+        )}
         {activeTab === 'rating' && (
           <LeaderboardTab currentUserId={user.id} />
         )}

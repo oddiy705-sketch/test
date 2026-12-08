@@ -1,11 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Award, Calendar, Loader2, TrendingUp, CheckCircle } from 'lucide-react';
+import { Award, Calendar, Loader2, TrendingUp, CheckCircle, RotateCcw } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import type { QuizAttempt } from '@/types';
 
-export function ResultsHistory() {
+interface ResultsHistoryProps {
+  onRetake?: (quizId: string) => void;
+}
+
+export function ResultsHistory({ onRetake }: ResultsHistoryProps) {
   const [loading, setLoading] = useState(true);
   const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -114,13 +118,21 @@ export function ResultsHistory() {
                   })}
                 </p>
               </div>
-              <div className="text-right shrink-0">
+              <div className="flex flex-col items-end gap-2 shrink-0">
                 <div
                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${badgeColor}`}
                 >
                   <Award className="w-3.5 h-3.5" />
                   {pct} ball ({a.score}/{a.total_questions})
                 </div>
+                {onRetake && a.quiz_id && (
+                  <button
+                    onClick={() => onRetake(a.quiz_id)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-2.5 py-1 text-[11px] font-bold hover:bg-indigo-500/20 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" /> Qayta ishlash
+                  </button>
+                )}
               </div>
             </div>
           );
