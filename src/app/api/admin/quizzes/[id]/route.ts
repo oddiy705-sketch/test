@@ -12,6 +12,7 @@ interface UpdateQuizBody {
   title?: string;
   description?: string;
   time_limit_minutes?: number | null;
+  passing_score?: number;
   is_published?: boolean;
   questions?: QuestionInput[];
 }
@@ -72,6 +73,13 @@ export async function PATCH(
       body.time_limit_minutes && body.time_limit_minutes > 0
         ? body.time_limit_minutes
         : null;
+  }
+  if (
+    typeof body.passing_score === 'number' &&
+    body.passing_score >= 0 &&
+    body.passing_score <= 100
+  ) {
+    updates.passing_score = Math.round(body.passing_score);
   }
   if (typeof body.is_published === 'boolean') {
     updates.is_published = body.is_published;

@@ -119,7 +119,7 @@ export function ResultsHistory() {
                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${badgeColor}`}
                 >
                   <Award className="w-3.5 h-3.5" />
-                  {a.score}/{a.total_questions} ({pct}%)
+                  {pct} ball ({a.score}/{a.total_questions})
                 </div>
               </div>
             </div>

@@ -10,7 +10,7 @@ export async function GET(req: Request) {
 
   const { data: quizzes, error } = await supabase
     .from('quizzes')
-    .select('id, title, description, time_limit_minutes, is_published, created_at, questions(count)')
+    .select('id, title, description, time_limit_minutes, passing_score, is_published, created_at, questions(count)')
     .eq('is_published', true)
     .order('created_at', { ascending: false });
 
@@ -28,6 +28,7 @@ export async function GET(req: Request) {
       title: q.title,
       description: q.description,
       time_limit_minutes: q.time_limit_minutes,
+      passing_score: q.passing_score ?? 60,
       is_published: q.is_published,
       created_at: q.created_at,
       question_count: countArr?.[0]?.count ?? 0,

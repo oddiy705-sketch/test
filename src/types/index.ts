@@ -38,6 +38,7 @@ export interface Quiz {
   title: string;
   description: string;
   time_limit_minutes: number | null;
+  passing_score: number;
   is_published: boolean;
   created_by: string | null;
   created_at: string;

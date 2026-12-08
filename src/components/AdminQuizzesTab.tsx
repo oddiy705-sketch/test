@@ -39,6 +39,7 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [timeLimit, setTimeLimit] = useState('');
+  const [passingScore, setPassingScore] = useState('60');
   const [isPublished, setIsPublished] = useState(true);
   const [saving, setSaving] = useState(false);
   const [questions, setQuestions] = useState<DraftQuestion[]>([
@@ -82,6 +83,7 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
     setTitle('');
     setDescription('');
     setTimeLimit('');
+    setPassingScore('60');
     setIsPublished(true);
     setQuestions([
       { question_text: '', options: ['', '', '', ''], correct_option_index: 0 },
@@ -103,6 +105,7 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
       setTimeLimit(
         data.quiz.time_limit_minutes ? String(data.quiz.time_limit_minutes) : ''
       );
+      setPassingScore(String(data.quiz.passing_score ?? 60));
       setIsPublished(data.quiz.is_published);
       setQuestions(
         data.questions.length > 0
@@ -244,6 +247,7 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
         title: title.trim(),
         description: description.trim(),
         time_limit_minutes: timeLimit ? Number(timeLimit) : null,
+        passing_score: passingScore ? Number(passingScore) : 60,
         is_published: isPublished,
         questions: cleanedQuestions,
       };
@@ -342,6 +346,9 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
                     {q.time_limit_minutes} daqiqa
                   </span>
                 )}
+                <span className="inline-flex items-center gap-1 font-medium">
+                  Oʼtish bali: {q.passing_score ?? 60}
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -420,28 +427,42 @@ export function AdminQuizzesTab({ onDataChange }: AdminQuizzesTabProps) {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold">
-                    Vaqt chegarasi (daqiqa)
+                    Umumiy vaqt (daqiqa)
                   </label>
                   <input
                     type="number"
                     min={1}
                     value={timeLimit}
                     onChange={(e) => setTimeLimit(e.target.value)}
-                    placeholder="Ixtiyoriy"
+                    placeholder="Masalan: 30"
                     className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
                   />
                 </div>
-                <div className="flex items-end pb-2.5">
-                  <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isPublished}
-                      onChange={(e) => setIsPublished(e.target.checked)}
-                      className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
-                    />
-                    Nashr qilish (faol)
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold">
+                    Oʼtish bali (0–100)
                   </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={passingScore}
+                    onChange={(e) => setPassingScore(e.target.value)}
+                    placeholder="60"
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  />
                 </div>
+              </div>
+              <div className="flex items-center pt-1">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isPublished}
+                    onChange={(e) => setIsPublished(e.target.checked)}
+                    className="rounded border-slate-300 w-4 h-4 accent-indigo-600"
+                  />
+                  Nashr qilish (faol)
+                </label>
               </div>
 
               {/* Questions */}

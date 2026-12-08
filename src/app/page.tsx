@@ -458,7 +458,7 @@ export default function HomePage() {
                     </div>
 
                     <div className="flex items-center justify-between pt-1">
-                      <div className="flex items-center gap-3 text-xs text-slate-500 font-medium">
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500 font-medium">
                         <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1">
                           <HelpCircle className="w-3.5 h-3.5 text-indigo-500" />
                           {q.question_count ?? 0} ta savol
@@ -469,6 +469,9 @@ export default function HomePage() {
                             {q.time_limit_minutes} daq
                           </span>
                         )}
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1">
+                          Oʼtish: {q.passing_score ?? 60} ball
+                        </span>
                       </div>
 
                       <button

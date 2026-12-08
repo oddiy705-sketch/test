@@ -26,7 +26,7 @@ export async function POST(
 
   const { data: quiz, error: quizError } = await supabase
     .from('quizzes')
-    .select('id, title, is_published')
+    .select('id, title, passing_score, is_published')
     .eq('id', id)
     .single();
 
@@ -86,10 +86,16 @@ export async function POST(
     );
   }
 
+  const score100 = Math.round((score / Math.max(questions.length, 1)) * 100);
+  const passingScore = quiz.passing_score ?? 60;
+
   return NextResponse.json({
     attempt,
     score,
     total_questions: questions.length,
+    score_100: score100,
+    passing_score: passingScore,
+    passed: score100 >= passingScore,
     answers: gradedAnswers,
   });
 }

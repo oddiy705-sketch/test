@@ -12,6 +12,7 @@ interface CreateQuizBody {
   title: string;
   description?: string;
   time_limit_minutes?: number | null;
+  passing_score?: number;
   is_published?: boolean;
   questions: CreateQuestionInput[];
 }
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
   const supabase = getSupabaseAdmin();
   const { data: quizzes, error } = await supabase
     .from('quizzes')
-    .select('id, title, description, time_limit_minutes, is_published, created_at, updated_at, questions(count)')
+    .select('id, title, description, time_limit_minutes, passing_score, is_published, created_at, updated_at, questions(count)')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -40,6 +41,7 @@ export async function GET(req: Request) {
       title: q.title,
       description: q.description,
       time_limit_minutes: q.time_limit_minutes,
+      passing_score: q.passing_score ?? 60,
       is_published: q.is_published,
       created_at: q.created_at,
       updated_at: q.updated_at,
@@ -113,6 +115,12 @@ export async function POST(req: Request) {
         body.time_limit_minutes && body.time_limit_minutes > 0
           ? body.time_limit_minutes
           : null,
+      passing_score:
+        typeof body.passing_score === 'number' &&
+        body.passing_score >= 0 &&
+        body.passing_score <= 100
+          ? Math.round(body.passing_score)
+          : 60,
       is_published: body.is_published ?? true,
       created_by: auth.ctx.user.id,
     })
