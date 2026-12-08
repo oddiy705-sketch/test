@@ -25,9 +25,27 @@ CREATE TABLE IF NOT EXISTS public.users (
 CREATE INDEX IF NOT EXISTS idx_users_telegram_id ON public.users (telegram_id);
 CREATE INDEX IF NOT EXISTS idx_users_role ON public.users (role);
 
--- 2. Quizzes table
+-- 2. Quiz Folders table
+CREATE TABLE IF NOT EXISTS public.quiz_folders (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 3. User-Folder Access table (many-to-many)
+CREATE TABLE IF NOT EXISTS public.user_folders (
+  user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  folder_id UUID NOT NULL REFERENCES public.quiz_folders(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, folder_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_folders_user_id ON public.user_folders (user_id);
+
+-- 4. Quizzes table
 CREATE TABLE IF NOT EXISTS public.quizzes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  folder_id UUID REFERENCES public.quiz_folders(id) ON DELETE SET NULL,
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   time_limit_minutes INTEGER CHECK (time_limit_minutes IS NULL OR time_limit_minutes > 0),
@@ -93,6 +111,8 @@ CREATE TRIGGER trg_quizzes_updated_at
 -- Since our Next.js backend uses SUPABASE_SERVICE_ROLE_KEY after verifying Telegram initData
 -- and group membership, RLS blocks unauthorized direct anon access.
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.quiz_folders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.user_folders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quizzes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.quiz_attempts ENABLE ROW LEVEL SECURITY;

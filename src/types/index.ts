@@ -1,6 +1,12 @@
 export type UserRole = 'superadmin' | 'admin' | 'user';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
+export interface QuizFolder {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
 export interface AppUser {
   id: string;
   telegram_id: number;
@@ -14,6 +20,7 @@ export interface AppUser {
   is_banned: boolean;
   is_active: boolean;
   subscription_expires_at: string | null;
+  folder_ids?: string[];
   created_at: string;
   updated_at: string;
 }
@@ -35,6 +42,8 @@ export interface AuthResponse {
 
 export interface Quiz {
   id: string;
+  folder_id?: string | null;
+  folder_name?: string | null;
   title: string;
   description: string;
   time_limit_minutes: number | null;

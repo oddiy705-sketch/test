@@ -8,9 +8,20 @@ export async function GET(req: Request) {
 
   const supabase = getSupabaseAdmin();
 
+  let allowedFolderIds: Set<string> | null = null;
+  if (auth.ctx.user.role === 'user') {
+    const { data: uf } = await supabase
+      .from('user_folders')
+      .select('folder_id')
+      .eq('user_id', auth.ctx.user.id);
+    allowedFolderIds = new Set((uf || []).map((r) => r.folder_id as string));
+  }
+
   const { data: quizzes, error } = await supabase
     .from('quizzes')
-    .select('id, title, description, time_limit_minutes, passing_score, is_published, created_at, questions(count)')
+    .select(
+      'id, folder_id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at, questions(count), quiz_folders(name)'
+    )
     .eq('is_published', true)
     .order('created_at', { ascending: false });
 
@@ -21,19 +32,29 @@ export async function GET(req: Request) {
     );
   }
 
-  const formatted = (quizzes || []).map((q) => {
-    const countArr = q.questions as unknown as { count: number }[] | null;
-    return {
-      id: q.id,
-      title: q.title,
-      description: q.description,
-      time_limit_minutes: q.time_limit_minutes,
-      passing_score: q.passing_score ?? 60,
-      is_published: q.is_published,
-      created_at: q.created_at,
-      question_count: countArr?.[0]?.count ?? 0,
-    };
-  });
+  const formatted = (quizzes || [])
+    .filter((q) => {
+      if (!allowedFolderIds) return true; // admin / superadmin see all
+      if (!q.folder_id) return true; // unassigned quizzes are visible to all
+      return allowedFolderIds.has(q.folder_id as string);
+    })
+    .map((q) => {
+      const countArr = q.questions as unknown as { count: number }[] | null;
+      const folderObj = q.quiz_folders as unknown as { name: string } | null;
+      return {
+        id: q.id,
+        folder_id: q.folder_id ?? null,
+        folder_name: folderObj?.name ?? null,
+        title: q.title,
+        description: q.description,
+        time_limit_minutes: q.time_limit_minutes,
+        passing_score: q.passing_score ?? 60,
+        shuffle_options: Boolean(q.shuffle_options),
+        is_published: q.is_published,
+        created_at: q.created_at,
+        question_count: countArr?.[0]?.count ?? 0,
+      };
+    });
 
   return NextResponse.json({ quizzes: formatted });
 }

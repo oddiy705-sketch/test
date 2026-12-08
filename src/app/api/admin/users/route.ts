@@ -12,7 +12,7 @@ export async function GET(req: Request) {
 
   let query = supabase
     .from('users')
-    .select('*')
+    .select('*, user_folders(folder_id)')
     .neq('role', 'superadmin')
     .order('created_at', { ascending: false });
 
@@ -35,5 +35,17 @@ export async function GET(req: Request) {
     );
   }
 
-  return NextResponse.json({ users: users || [] });
+  const formatted = (users || []).map((u) => {
+    const uf = (u as Record<string, unknown>).user_folders as
+      | { folder_id: string }[]
+      | undefined;
+    const rest = { ...(u as Record<string, unknown>) };
+    delete rest.user_folders;
+    return {
+      ...rest,
+      folder_ids: (uf || []).map((r) => r.folder_id),
+    };
+  });
+
+  return NextResponse.json({ users: formatted });
 }

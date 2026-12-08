@@ -11,6 +11,7 @@ interface CreateQuestionInput {
 interface CreateQuizBody {
   title: string;
   description?: string;
+  folder_id?: string | null;
   time_limit_minutes?: number | null;
   passing_score?: number;
   shuffle_options?: boolean;
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
   const supabase = getSupabaseAdmin();
   const { data: quizzes, error } = await supabase
     .from('quizzes')
-    .select('id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at, updated_at, questions(count)')
+    .select('id, folder_id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at, updated_at, questions(count), quiz_folders(name)')
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -37,8 +38,11 @@ export async function GET(req: Request) {
 
   const formatted = (quizzes || []).map((q) => {
     const countArr = q.questions as unknown as { count: number }[] | null;
+    const folderObj = q.quiz_folders as unknown as { name: string } | null;
     return {
       id: q.id,
+      folder_id: q.folder_id ?? null,
+      folder_name: folderObj?.name ?? null,
       title: q.title,
       description: q.description,
       time_limit_minutes: q.time_limit_minutes,
@@ -113,6 +117,7 @@ export async function POST(req: Request) {
     .insert({
       title,
       description: body.description?.trim() || '',
+      folder_id: body.folder_id || null,
       time_limit_minutes:
         body.time_limit_minutes && body.time_limit_minutes > 0
           ? body.time_limit_minutes

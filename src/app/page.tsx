@@ -20,6 +20,7 @@ import {
   TrendingUp,
   Bell,
   Trophy,
+  Folder,
 } from 'lucide-react';
 import {
   apiFetch,
@@ -453,7 +454,14 @@ export default function HomePage() {
                     className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 shadow-sm hover:shadow-md transition flex flex-col gap-3"
                   >
                     <div>
-                      <h3 className="font-bold text-base">{q.title}</h3>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-bold text-base">{q.title}</h3>
+                        {q.folder_name && (
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 text-[11px] font-bold">
+                            <Folder className="w-3 h-3" /> {q.folder_name}
+                          </span>
+                        )}
+                      </div>
                       {q.description && (
                         <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                           {q.description}

@@ -11,6 +11,7 @@ interface QuestionInput {
 interface UpdateQuizBody {
   title?: string;
   description?: string;
+  folder_id?: string | null;
   time_limit_minutes?: number | null;
   passing_score?: number;
   shuffle_options?: boolean;
@@ -68,6 +69,9 @@ export async function PATCH(
   }
   if (typeof body.description === 'string') {
     updates.description = body.description.trim();
+  }
+  if (body.folder_id !== undefined) {
+    updates.folder_id = body.folder_id || null;
   }
   if (body.time_limit_minutes !== undefined) {
     updates.time_limit_minutes =

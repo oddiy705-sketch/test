@@ -14,7 +14,7 @@ export async function GET(
 
   const { data: quiz, error: quizError } = await supabase
     .from('quizzes')
-    .select('id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at')
+    .select('id, folder_id, title, description, time_limit_minutes, passing_score, shuffle_options, is_published, created_at')
     .eq('id', id)
     .single();
 
@@ -22,11 +22,27 @@ export async function GET(
     return NextResponse.json({ error: 'Test topilmadi.' }, { status: 404 });
   }
 
-  if (!quiz.is_published && auth.ctx.user.role !== 'admin') {
+  if (!quiz.is_published && auth.ctx.user.role === 'user') {
     return NextResponse.json(
       { error: 'Bu test hali nashr qilinmagan.' },
       { status: 403 }
     );
+  }
+
+  if (auth.ctx.user.role === 'user' && quiz.folder_id) {
+    const { data: uf } = await supabase
+      .from('user_folders')
+      .select('folder_id')
+      .eq('user_id', auth.ctx.user.id)
+      .eq('folder_id', quiz.folder_id)
+      .maybeSingle();
+
+    if (!uf) {
+      return NextResponse.json(
+        { error: 'Sizda bu papkadagi testni ishlashga ruxsat yoʼq.' },
+        { status: 403 }
+      );
+    }
   }
 
   const { data: questions, error: qError } = await supabase

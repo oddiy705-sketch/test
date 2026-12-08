@@ -17,9 +17,11 @@ import {
   FileSpreadsheet,
   Share2,
   Check,
+  Folder,
+  FolderPlus,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
-import type { Question, Quiz } from '@/types';
+import type { Question, Quiz, QuizFolder } from '@/types';
 
 interface DraftQuestion {
   question_text: string;
@@ -37,6 +39,11 @@ export function AdminQuizzesTab({
   canCreateAndDelete = false,
 }: AdminQuizzesTabProps) {
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [folders, setFolders] = useState<QuizFolder[]>([]);
+  const [selectedFolderFilter, setSelectedFolderFilter] = useState<string>('all');
+  const [showFolderModal, setShowFolderModal] = useState(false);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [savingFolder, setSavingFolder] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -46,6 +53,7 @@ export function AdminQuizzesTab({
   // Form state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [folderId, setFolderId] = useState<string>('');
   const [timeLimit, setTimeLimit] = useState('');
   const [passingScore, setPassingScore] = useState('60');
   const [isPublished, setIsPublished] = useState(true);
@@ -61,6 +69,7 @@ export function AdminQuizzesTab({
   const [importedQuestions, setImportedQuestions] = useState<DraftQuestion[]>([]);
   const [importTitle, setImportTitle] = useState('');
   const [importDesc, setImportDesc] = useState('');
+  const [importFolderId, setImportFolderId] = useState<string>('');
   const [importTimeLimit, setImportTimeLimit] = useState('');
   const [importPassingScore, setImportPassingScore] = useState('60');
   const [importPublished, setImportPublished] = useState(true);
@@ -73,8 +82,12 @@ export function AdminQuizzesTab({
     setLoading(true);
     setError(null);
     try {
-      const data = await apiFetch<{ quizzes: Quiz[] }>('/api/admin/quizzes');
-      setQuizzes(data.quizzes);
+      const [qData, fData] = await Promise.all([
+        apiFetch<{ quizzes: Quiz[] }>('/api/admin/quizzes'),
+        apiFetch<{ folders: QuizFolder[] }>('/api/admin/folders'),
+      ]);
+      setQuizzes(qData.quizzes);
+      setFolders(fData.folders);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Xatolik');
     } finally {
@@ -86,8 +99,14 @@ export function AdminQuizzesTab({
     let active = true;
     (async () => {
       try {
-        const data = await apiFetch<{ quizzes: Quiz[] }>('/api/admin/quizzes');
-        if (active) setQuizzes(data.quizzes);
+        const [qData, fData] = await Promise.all([
+          apiFetch<{ quizzes: Quiz[] }>('/api/admin/quizzes'),
+          apiFetch<{ folders: QuizFolder[] }>('/api/admin/folders'),
+        ]);
+        if (active) {
+          setQuizzes(qData.quizzes);
+          setFolders(fData.folders);
+        }
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : 'Xatolik');
@@ -105,6 +124,11 @@ export function AdminQuizzesTab({
     setEditingQuizId(null);
     setTitle('');
     setDescription('');
+    setFolderId(
+      selectedFolderFilter !== 'all' && selectedFolderFilter !== 'none'
+        ? selectedFolderFilter
+        : ''
+    );
     setTimeLimit('');
     setPassingScore('60');
     setIsPublished(true);
@@ -126,6 +150,7 @@ export function AdminQuizzesTab({
       setEditingQuizId(quizId);
       setTitle(data.quiz.title);
       setDescription(data.quiz.description || '');
+      setFolderId(data.quiz.folder_id || '');
       setTimeLimit(
         data.quiz.time_limit_minutes ? String(data.quiz.time_limit_minutes) : ''
       );
@@ -271,6 +296,7 @@ export function AdminQuizzesTab({
       const payload = {
         title: title.trim(),
         description: description.trim(),
+        folder_id: folderId || null,
         time_limit_minutes: timeLimit ? Number(timeLimit) : null,
         passing_score: passingScore ? Number(passingScore) : 60,
         shuffle_options: shuffleOptions,
@@ -383,6 +409,11 @@ export function AdminQuizzesTab({
       setImportedQuestions(parsed);
       setImportTitle(baseName);
       setImportDesc('');
+      setImportFolderId(
+        selectedFolderFilter !== 'all' && selectedFolderFilter !== 'none'
+          ? selectedFolderFilter
+          : ''
+      );
       setImportTimeLimit('');
       setImportPassingScore('60');
       setImportPublished(true);
@@ -423,6 +454,7 @@ export function AdminQuizzesTab({
           body: JSON.stringify({
             title: chunkTitle,
             description: importDesc.trim(),
+            folder_id: importFolderId || null,
             time_limit_minutes: importTimeLimit
               ? Number(importTimeLimit)
               : null,
@@ -464,6 +496,49 @@ export function AdminQuizzesTab({
     }
   };
 
+  const handleCreateFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newFolderName.trim()) return;
+    setSavingFolder(true);
+    setError(null);
+    try {
+      await apiFetch('/api/admin/folders', {
+        method: 'POST',
+        body: JSON.stringify({ name: newFolderName.trim() }),
+      });
+      setNewFolderName('');
+      setShowFolderModal(false);
+      await loadQuizzes();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Papka yaratishda xatolik');
+    } finally {
+      setSavingFolder(false);
+    }
+  };
+
+  const handleDeleteFolder = async (folderIdToDelete: string) => {
+    if (!confirm('Papkani oʼchirmoqchimisiz? Ichidagi testlar oʼchmaydi, papkasiz boʼlib qoladi.')) {
+      return;
+    }
+    try {
+      await apiFetch(`/api/admin/folders/${folderIdToDelete}`, {
+        method: 'DELETE',
+      });
+      if (selectedFolderFilter === folderIdToDelete) {
+        setSelectedFolderFilter('all');
+      }
+      await loadQuizzes();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Papkani oʼchirishda xatolik');
+    }
+  };
+
+  const filteredQuizzes = quizzes.filter((q) => {
+    if (selectedFolderFilter === 'all') return true;
+    if (selectedFolderFilter === 'none') return !q.folder_id;
+    return q.folder_id === selectedFolderFilter;
+  });
+
   return (
     <div className="space-y-4 pb-24">
       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -474,7 +549,14 @@ export function AdminQuizzesTab({
           </p>
         </div>
         {canCreateAndDelete && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowFolderModal(true)}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-3 py-2.5 text-xs font-bold hover:bg-indigo-500/20 cursor-pointer"
+            >
+              <FolderPlus className="w-4 h-4" /> Papka
+            </button>
             <input
               ref={fileInputRef}
               type="file"
@@ -499,6 +581,56 @@ export function AdminQuizzesTab({
         )}
       </div>
 
+      {/* Folder Filter Bar */}
+      {folders.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          <button
+            onClick={() => setSelectedFolderFilter('all')}
+            className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold shrink-0 transition cursor-pointer ${
+              selectedFolderFilter === 'all'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            Barchasi ({quizzes.length})
+          </button>
+          <button
+            onClick={() => setSelectedFolderFilter('none')}
+            className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold shrink-0 transition cursor-pointer ${
+              selectedFolderFilter === 'none'
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            Papkasiz
+          </button>
+          {folders.map((f) => (
+            <div key={f.id} className="inline-flex items-center shrink-0">
+              <button
+                onClick={() => setSelectedFolderFilter(f.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                  selectedFolderFilter === f.id
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                <Folder className="w-3.5 h-3.5" />
+                {f.name}
+              </button>
+              {canCreateAndDelete && selectedFolderFilter === f.id && (
+                <button
+                  onClick={() => handleDeleteFolder(f.id)}
+                  title="Papkani o'chirish"
+                  className="ml-1 p-1 rounded-lg text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       {error && (
         <div className="rounded-2xl bg-red-500/10 border border-red-500/20 p-3 text-xs text-red-600 dark:text-red-400">
           {error}
@@ -509,23 +641,30 @@ export function AdminQuizzesTab({
         <div className="flex justify-center py-12">
           <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
         </div>
-      ) : quizzes.length === 0 ? (
+      ) : filteredQuizzes.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/50 dark:bg-slate-900/50 p-10 text-center space-y-2">
           <BookOpen className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto" />
           <p className="text-sm text-slate-500">
-            Hali birorta test yaratilmagan.
+            Bu boʼlimda testlar topilmadi.
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {quizzes.map((q) => (
+          {filteredQuizzes.map((q) => (
             <div
               key={q.id}
               className="rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="font-bold text-sm">{q.title}</h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-bold text-sm">{q.title}</h3>
+                    {q.folder_name && (
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 text-[10px] font-bold">
+                        <Folder className="w-3 h-3" /> {q.folder_name}
+                      </span>
+                    )}
+                  </div>
                   {q.description && (
                     <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
                       {q.description}
@@ -656,6 +795,24 @@ export function AdminQuizzesTab({
                   className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
                 />
               </div>
+
+              {folders.length > 0 && (
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold">Papka</label>
+                  <select
+                    value={folderId}
+                    onChange={(e) => setFolderId(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  >
+                    <option value="">Papkasiz (hamma uchun)</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        📁 {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
@@ -839,6 +996,24 @@ export function AdminQuizzesTab({
                 />
               </div>
 
+              {folders.length > 0 && (
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold">Papka</label>
+                  <select
+                    value={importFolderId}
+                    onChange={(e) => setImportFolderId(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                  >
+                    <option value="">Papkasiz (hamma uchun)</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        📁 {f.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <label className="text-xs font-semibold">
                   Testlarga taqsimlash (nechta savoldan boʼlinsin?)
@@ -977,6 +1152,43 @@ export function AdminQuizzesTab({
               >
                 {importing && <Loader2 className="w-4 h-4 animate-spin" />}
                 Import qilish va yaratish
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Folder Modal */}
+      {showFolderModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base">Yangi papka yaratish</h3>
+              <button
+                onClick={() => setShowFolderModal(false)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateFolder} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold">Papka nomi *</label>
+                <input
+                  required
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  placeholder="Masalan: Pediatriya 1-guruh"
+                  className="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingFolder}
+                className="w-full rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white py-3 text-sm font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {savingFolder && <Loader2 className="w-4 h-4 animate-spin" />}
+                Papka yaratish
               </button>
             </form>
           </div>

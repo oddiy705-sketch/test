@@ -13,9 +13,10 @@ import {
   Phone,
   Users,
   Trash2,
+  Folder,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
-import type { AppUser, UserRole } from '@/types';
+import type { AppUser, QuizFolder, UserRole } from '@/types';
 
 interface AdminUsersTabProps {
   currentUserId: string;
@@ -42,6 +43,12 @@ export function AdminUsersTab({
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
   const [subDateInput, setSubDateInput] = useState('');
 
+  // Folder assignment & approval modal state
+  const [folders, setFolders] = useState<QuizFolder[]>([]);
+  const [folderModalUser, setFolderModalUser] = useState<AppUser | null>(null);
+  const [folderModalApprove, setFolderModalApprove] = useState(false);
+  const [selectedFolderIds, setSelectedFolderIds] = useState<string[]>([]);
+
   const loadUsers = useCallback(async (q = '') => {
     setLoading(true);
     setError(null);
@@ -49,8 +56,12 @@ export function AdminUsersTab({
       const url = q
         ? `/api/admin/users?search=${encodeURIComponent(q)}`
         : '/api/admin/users';
-      const data = await apiFetch<{ users: AppUser[] }>(url);
-      setUsers(data.users);
+      const [uData, fData] = await Promise.all([
+        apiFetch<{ users: AppUser[] }>(url),
+        apiFetch<{ folders: QuizFolder[] }>('/api/admin/folders'),
+      ]);
+      setUsers(uData.users);
+      setFolders(fData.folders);
       setNowMs(Date.now());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Xatolik');
@@ -74,6 +85,7 @@ export function AdminUsersTab({
       subscription_expires_at: string | null;
       role: 'admin' | 'user';
       approval_status: 'pending' | 'approved' | 'rejected';
+      folder_ids: string[];
     }>
   ) => {
     setBusyId(userId);
@@ -121,6 +133,37 @@ export function AdminUsersTab({
     } finally {
       setBusyId(null);
     }
+  };
+
+  const openFolderModal = (user: AppUser, isApproving = false) => {
+    setFolderModalUser(user);
+    setFolderModalApprove(isApproving);
+    setSelectedFolderIds(user.folder_ids || []);
+  };
+
+  const toggleFolderSelection = (fid: string) => {
+    setSelectedFolderIds((prev) =>
+      prev.includes(fid) ? prev.filter((id) => id !== fid) : [...prev, fid]
+    );
+  };
+
+  const saveFolderModal = async () => {
+    if (!folderModalUser) return;
+    if (folderModalApprove) {
+      await updateUser(folderModalUser.id, {
+        approval_status: 'approved',
+        is_active: true,
+        subscription_expires_at:
+          folderModalUser.subscription_expires_at ||
+          new Date(Date.now() + 30 * 86400 * 1000).toISOString(),
+        folder_ids: selectedFolderIds,
+      });
+    } else {
+      await updateUser(folderModalUser.id, {
+        folder_ids: selectedFolderIds,
+      });
+    }
+    setFolderModalUser(null);
   };
 
   const openSubModal = (user: AppUser) => {
@@ -380,23 +423,63 @@ export function AdminUsersTab({
                   )}
                 </div>
 
+                {/* Assigned folders */}
+                {u.role === 'user' && folders.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(u.folder_ids || []).length === 0 ? (
+                      <span className="text-[11px] text-slate-400">
+                        📁 Papka biriktirilmagan (faqat papkasiz testlar)
+                      </span>
+                    ) : (
+                      (u.folder_ids || []).map((fid) => {
+                        const f = folders.find((fl) => fl.id === fid);
+                        if (!f) return null;
+                        return (
+                          <span
+                            key={fid}
+                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-2 py-0.5 text-[11px] font-semibold"
+                          >
+                            <Folder className="w-3 h-3" /> {f.name}
+                          </span>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+
                 {/* Actions */}
                 <div className="flex flex-wrap gap-2 pt-0.5">
                   {u.role !== 'admin' && u.approval_status !== 'approved' && (
                     <button
                       disabled={isBusy}
-                      onClick={() =>
-                        updateUser(u.id, {
-                          approval_status: 'approved',
-                          is_active: true,
-                          subscription_expires_at:
-                            u.subscription_expires_at ||
-                            new Date(Date.now() + 30 * 86400 * 1000).toISOString(),
-                        })
-                      }
+                      onClick={() => {
+                        if (folders.length > 0) {
+                          openFolderModal(u, true);
+                        } else {
+                          updateUser(u.id, {
+                            approval_status: 'approved',
+                            is_active: true,
+                            subscription_expires_at:
+                              u.subscription_expires_at ||
+                              new Date(
+                                Date.now() + 30 * 86400 * 1000
+                              ).toISOString(),
+                          });
+                        }
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 text-white px-3 py-1.5 text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" /> Ruxsat berish
+                    </button>
+                  )}
+
+                  {u.role === 'user' && folders.length > 0 && (
+                    <button
+                      disabled={isBusy}
+                      onClick={() => openFolderModal(u, false)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 px-3 py-1.5 text-xs font-semibold hover:bg-indigo-500/20 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Folder className="w-3.5 h-3.5" /> Papkalar
                     </button>
                   )}
 
@@ -558,6 +641,76 @@ export function AdminUsersTab({
                 className="flex-1 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-white py-2.5 text-xs font-bold shadow-md shadow-indigo-500/20 hover:opacity-95 cursor-pointer"
               >
                 Saqlash
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Folder Assignment & Approval Modal */}
+      {folderModalUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base">
+                {folderModalApprove
+                  ? 'Ruxsat berish va papka tanlash'
+                  : 'Oʼquvchi papkalari'}
+              </h3>
+              <button
+                onClick={() => setFolderModalUser(null)}
+                className="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500">
+              Oʼquvchi:{' '}
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {folderModalUser.first_name} {folderModalUser.last_name || ''}
+              </span>
+            </p>
+
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {folders.map((f) => {
+                const checked = selectedFolderIds.includes(f.id);
+                return (
+                  <label
+                    key={f.id}
+                    className={`flex items-center gap-3 rounded-2xl border p-3 text-sm cursor-pointer transition ${
+                      checked
+                        ? 'border-indigo-500 bg-indigo-500/10 font-semibold'
+                        : 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleFolderSelection(f.id)}
+                      className="w-4 h-4 accent-indigo-600 rounded"
+                    />
+                    <Folder className="w-4 h-4 text-indigo-500 shrink-0" />
+                    <span className="truncate">{f.name}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setFolderModalUser(null)}
+                className="rounded-2xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-xs font-bold cursor-pointer"
+              >
+                Bekor
+              </button>
+              <button
+                type="button"
+                onClick={saveFolderModal}
+                className="flex-1 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white py-2.5 text-xs font-bold shadow-md shadow-emerald-500/20 hover:opacity-95 cursor-pointer"
+              >
+                {folderModalApprove ? 'Ruxsat berish va saqlash' : 'Saqlash'}
               </button>
             </div>
           </div>

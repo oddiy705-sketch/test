@@ -11,6 +11,7 @@ interface UpdateUserBody {
   subscription_expires_at?: string | null;
   role?: UserRole;
   approval_status?: ApprovalStatus;
+  folder_ids?: string[];
 }
 
 export async function PATCH(
@@ -66,7 +67,7 @@ export async function PATCH(
     updates.approval_status = body.approval_status;
   }
 
-  if (Object.keys(updates).length === 0) {
+  if (Object.keys(updates).length === 0 && !Array.isArray(body.folder_ids)) {
     return NextResponse.json(
       { error: 'Yangilash uchun maʼlumot yuborilmadi.' },
       { status: 400 }
@@ -104,19 +105,56 @@ export async function PATCH(
     );
   }
 
-  const { data: user, error } = await supabase
-    .from('users')
-    .update(updates)
-    .eq('id', id)
-    .select('*')
-    .single();
+  let user;
+  if (Object.keys(updates).length > 0) {
+    const { data, error } = await supabase
+      .from('users')
+      .update(updates)
+      .eq('id', id)
+      .select('*')
+      .single();
 
-  if (error || !user) {
-    return NextResponse.json(
-      { error: `Foydalanuvchini yangilashda xatolik: ${error?.message}` },
-      { status: 500 }
-    );
+    if (error || !data) {
+      return NextResponse.json(
+        { error: `Foydalanuvchini yangilashda xatolik: ${error?.message}` },
+        { status: 500 }
+      );
+    }
+    user = data;
+  } else {
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', id)
+      .single();
+    if (error || !data) {
+      return NextResponse.json(
+        { error: 'Foydalanuvchi topilmadi.' },
+        { status: 404 }
+      );
+    }
+    user = data;
   }
+
+  // Sync user_folders if provided
+  if (Array.isArray(body.folder_ids)) {
+    await supabase.from('user_folders').delete().eq('user_id', id);
+    const uniqueFolderIds = Array.from(new Set(body.folder_ids.filter(Boolean)));
+    if (uniqueFolderIds.length > 0) {
+      await supabase.from('user_folders').insert(
+        uniqueFolderIds.map((folderId) => ({
+          user_id: id,
+          folder_id: folderId,
+        }))
+      );
+    }
+  }
+
+  const { data: ufRows } = await supabase
+    .from('user_folders')
+    .select('folder_id')
+    .eq('user_id', id);
+  const folderIds = (ufRows || []).map((r) => r.folder_id as string);
 
   // Notify student via Telegram bot when approved or rejected from the web/Mini App panel
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
@@ -155,7 +193,7 @@ export async function PATCH(
     }
   }
 
-  return NextResponse.json({ user });
+  return NextResponse.json({ user: { ...user, folder_ids: folderIds } });
 }
 
 export async function DELETE(
