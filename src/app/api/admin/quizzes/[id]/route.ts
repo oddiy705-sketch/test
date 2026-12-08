@@ -126,6 +126,26 @@ export async function PATCH(
         { status: 400 }
       );
     }
+
+    if (auth.ctx.user.role !== 'superadmin') {
+      const { count: existingCount } = await supabase
+        .from('questions')
+        .select('id', { count: 'exact', head: true })
+        .eq('quiz_id', id);
+
+      if (
+        typeof existingCount === 'number' &&
+        body.questions.length > existingCount
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              'Admin yangi savol qoʼsha olmaydi, faqat mavjud savollarni tahrirlashi yoki oʼchirishi mumkin.',
+          },
+          { status: 403 }
+        );
+      }
+    }
     for (let i = 0; i < body.questions.length; i++) {
       const q = body.questions[i];
       if (!q.question_text?.trim()) {

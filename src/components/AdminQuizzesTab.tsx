@@ -713,13 +713,15 @@ export function AdminQuizzesTab({
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                     Savollar ({questions.length})
                   </span>
-                  <button
-                    type="button"
-                    onClick={addQuestion}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Savol qoʼshish
-                  </button>
+                  {canCreateAndDelete && (
+                    <button
+                      type="button"
+                      onClick={addQuestion}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Savol qoʼshish
+                    </button>
+                  )}
                 </div>
 
                 {questions.map((q, qIdx) => (
