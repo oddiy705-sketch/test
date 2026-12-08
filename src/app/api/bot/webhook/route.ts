@@ -125,6 +125,148 @@ export async function POST(req: Request) {
 
     const parts = (cq.data || '').split(':');
     const action = parts[0];
+
+    // Handle 2nd-step Folder Toggle / Select All / Done callbacks
+    if (action === 'tf' || action === 'tfa' || action === 'tfd') {
+      const targetTgId = Number(parts[1]);
+      const folderIdArg = parts[2];
+
+      const { data: student } = await supabase
+        .from('users')
+        .select('*')
+        .eq('telegram_id', targetTgId)
+        .maybeSingle<AppUser>();
+
+      if (!student) {
+        await answerCallbackQuery(botToken, cq.id, 'Oʼquvchi topilmadi.');
+        return NextResponse.json({ ok: true });
+      }
+
+      const { data: allFolders } = await supabase
+        .from('quiz_folders')
+        .select('id, name')
+        .order('created_at', { ascending: true });
+
+      const folderList = (allFolders || []) as { id: string; name: string }[];
+
+      if (action === 'tf' && folderIdArg) {
+        const { data: existingLink } = await supabase
+          .from('user_folders')
+          .select('folder_id')
+          .eq('user_id', student.id)
+          .eq('folder_id', folderIdArg)
+          .maybeSingle();
+
+        if (existingLink) {
+          await supabase
+            .from('user_folders')
+            .delete()
+            .eq('user_id', student.id)
+            .eq('folder_id', folderIdArg);
+        } else {
+          await supabase
+            .from('user_folders')
+            .insert({ user_id: student.id, folder_id: folderIdArg });
+        }
+
+        const { data: currentLinks } = await supabase
+          .from('user_folders')
+          .select('folder_id')
+          .eq('user_id', student.id);
+        const selectedSet = new Set(
+          (currentLinks || []).map((r) => r.folder_id as string)
+        );
+
+        await answerCallbackQuery(botToken, cq.id, 'Yangilandi');
+
+        if (cq.message) {
+          const folderButtons = folderList.map((f) => [
+            {
+              text: `${selectedSet.has(f.id) ? '✅' : '📁'} ${f.name}`,
+              callback_data: `tf:${student.telegram_id}:${f.id}`,
+            },
+          ]);
+          folderButtons.push([
+            {
+              text: '✅ Barcha papkalar',
+              callback_data: `tfa:${student.telegram_id}`,
+            },
+          ]);
+          folderButtons.push([
+            {
+              text: '🚀 Tayyor — Oʼquvchiga yuborish',
+              callback_data: `tfd:${student.telegram_id}`,
+            },
+          ]);
+
+          await editTelegramMessageText(
+            botToken,
+            cq.message.chat.id,
+            cq.message.message_id,
+            `✅ <b>Tasdiqlandi</b> — <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n\n` +
+              `📁 Oʼquvchi koʼra oladigan papka(lar)ni belgilang:`,
+            { inline_keyboard: folderButtons }
+          );
+        }
+        return NextResponse.json({ ok: true });
+      }
+
+      if (action === 'tfa') {
+        await supabase.from('user_folders').delete().eq('user_id', student.id);
+        if (folderList.length > 0) {
+          await supabase.from('user_folders').insert(
+            folderList.map((f) => ({
+              user_id: student.id,
+              folder_id: f.id,
+            }))
+          );
+        }
+      }
+
+      // Both `tfa` and `tfd` finalize and notify student
+      const { data: finalLinks } = await supabase
+        .from('user_folders')
+        .select('folder_id')
+        .eq('user_id', student.id);
+      const finalSet = new Set(
+        (finalLinks || []).map((r) => r.folder_id as string)
+      );
+      const assignedNames = folderList
+        .filter((f) => finalSet.has(f.id))
+        .map((f) => f.name);
+
+      await answerCallbackQuery(botToken, cq.id, 'Oʼquvchiga yuborildi!');
+
+      if (cq.message) {
+        await editTelegramMessageText(
+          botToken,
+          cq.message.chat.id,
+          cq.message.message_id,
+          `✅ <b>Tasdiqlandi va papkalar biriktirildi</b>\n\n` +
+            `👤 Oʼquvchi: <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n` +
+            `📞 Telefon: ${
+              student.phone_number
+                ? `<a href="tg://user?id=${student.telegram_id}">${escapeHtml(student.phone_number)}</a>`
+                : '—'
+            }\n` +
+            `📁 Papkalar: <b>${
+              assignedNames.length > 0
+                ? escapeHtml(assignedNames.join(', '))
+                : 'Faqat papkasiz testlar'
+            }</b>`
+        );
+      }
+
+      await sendTelegramMessage(
+        botToken,
+        student.telegram_id,
+        `🎉 <b>Tabriklaymiz!</b>\n\nOʼqituvchi sizga testlarni ishlash uchun ruxsat berdi.\nQuyidagi tugmani bosib testlarni boshlashingiz mumkin:`,
+        appUrl ? buildMiniAppKeyboard(appUrl, '🚀 Testlarni ochish') : undefined
+      );
+
+      return NextResponse.json({ ok: true });
+    }
+
     const targetUserId = parts[1];
     const days = Number(parts[2] || '30');
 
@@ -158,6 +300,57 @@ export async function POST(req: Request) {
           subscription_expires_at: expiresAt,
         })
         .eq('id', student.id);
+
+      const { data: allFolders } = await supabase
+        .from('quiz_folders')
+        .select('id, name')
+        .order('created_at', { ascending: true });
+      const folderList = (allFolders || []) as { id: string; name: string }[];
+
+      if (folderList.length > 0 && cq.message) {
+        const { data: currentLinks } = await supabase
+          .from('user_folders')
+          .select('folder_id')
+          .eq('user_id', student.id);
+        const selectedSet = new Set(
+          (currentLinks || []).map((r) => r.folder_id as string)
+        );
+
+        await answerCallbackQuery(
+          botToken,
+          cq.id,
+          `Tasdiqlandi (${days} kun)! Endi papkani tanlang.`
+        );
+
+        const folderButtons = folderList.map((f) => [
+          {
+            text: `${selectedSet.has(f.id) ? '✅' : '📁'} ${f.name}`,
+            callback_data: `tf:${student.telegram_id}:${f.id}`,
+          },
+        ]);
+        folderButtons.push([
+          {
+            text: '✅ Barcha papkalar',
+            callback_data: `tfa:${student.telegram_id}`,
+          },
+        ]);
+        folderButtons.push([
+          {
+            text: '🚀 Tayyor — Oʼquvchiga yuborish',
+            callback_data: `tfd:${student.telegram_id}`,
+          },
+        ]);
+
+        await editTelegramMessageText(
+          botToken,
+          cq.message.chat.id,
+          cq.message.message_id,
+          `✅ <b>Tasdiqlandi (${days} kun)</b> — <b>${escapeHtml(student.first_name)} ${escapeHtml(student.last_name || '')}</b>\n\n` +
+            `📁 Endi oʼquvchi koʼra oladigan papka(lar)ni tanlang:`,
+          { inline_keyboard: folderButtons }
+        );
+        return NextResponse.json({ ok: true });
+      }
 
       await answerCallbackQuery(botToken, cq.id, 'Oʼquvchiga ruxsat berildi!');
 

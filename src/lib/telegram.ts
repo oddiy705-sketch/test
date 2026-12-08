@@ -158,7 +158,8 @@ export async function editTelegramMessageText(
   botToken: string,
   chatId: number | string,
   messageId: number,
-  text: string
+  text: string,
+  replyMarkup?: Record<string, unknown>
 ): Promise<void> {
   await fetch(`https://api.telegram.org/bot${botToken}/editMessageText`, {
     method: 'POST',
@@ -168,6 +169,7 @@ export async function editTelegramMessageText(
       message_id: messageId,
       text,
       parse_mode: 'HTML',
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
     }),
   });
 }
