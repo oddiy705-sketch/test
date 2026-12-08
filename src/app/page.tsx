@@ -19,6 +19,7 @@ import {
   UserCheck,
   TrendingUp,
   Bell,
+  Trophy,
 } from 'lucide-react';
 import {
   apiFetch,
@@ -32,8 +33,9 @@ import { QuizRunner } from '@/components/QuizRunner';
 import { ResultsHistory } from '@/components/ResultsHistory';
 import { AdminUsersTab } from '@/components/AdminUsersTab';
 import { AdminQuizzesTab } from '@/components/AdminQuizzesTab';
+import { LeaderboardTab } from '@/components/LeaderboardTab';
 
-type Tab = 'quizzes' | 'history' | 'admin_quizzes' | 'admin_users';
+type Tab = 'quizzes' | 'history' | 'rating' | 'admin_quizzes' | 'admin_users';
 
 interface AdminStats {
   totalStudents: number;
@@ -493,6 +495,9 @@ export default function HomePage() {
         )}
 
         {activeTab === 'history' && <ResultsHistory />}
+        {activeTab === 'rating' && (
+          <LeaderboardTab currentUserId={user.id} />
+        )}
         {activeTab === 'admin_quizzes' && user.role === 'admin' && (
           <AdminQuizzesTab onDataChange={loadAdminStats} />
         )}
@@ -518,7 +523,7 @@ export default function HomePage() {
 
           <button
             onClick={() => setActiveTab('history')}
-            className={`flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${
+            className={`flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${
               activeTab === 'history'
                 ? 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
                 : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
@@ -526,6 +531,18 @@ export default function HomePage() {
           >
             <History className="w-5 h-5" />
             Natijalar
+          </button>
+
+          <button
+            onClick={() => setActiveTab('rating')}
+            className={`flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-2xl text-[11px] font-semibold transition cursor-pointer ${
+              activeTab === 'rating'
+                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+            }`}
+          >
+            <Trophy className="w-5 h-5" />
+            Reyting
           </button>
 
           {user.role === 'admin' && (
