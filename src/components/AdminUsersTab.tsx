@@ -479,15 +479,21 @@ export function AdminUsersTab({ currentUserId, onDataChange }: AdminUsersTabProp
               </span>
             </p>
 
-            <div className="grid grid-cols-3 gap-2">
-              {[7, 30, 90].map((days) => (
+            <div className="grid grid-cols-5 gap-1.5">
+              {[
+                { days: 1, label: '+1 k' },
+                { days: 7, label: '+7 k' },
+                { days: 30, label: '+1 oy' },
+                { days: 90, label: '+3 oy' },
+                { days: 120, label: '+4 oy' },
+              ].map((preset) => (
                 <button
-                  key={days}
+                  key={preset.days}
                   type="button"
-                  onClick={() => applyQuickDays(days)}
-                  className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 py-2.5 text-xs font-bold hover:bg-indigo-500/20 cursor-pointer"
+                  onClick={() => applyQuickDays(preset.days)}
+                  className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 py-2 text-xs font-bold hover:bg-indigo-500/20 cursor-pointer"
                 >
-                  +{days} kun
+                  {preset.label}
                 </button>
               ))}
             </div>

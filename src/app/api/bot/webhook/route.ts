@@ -355,8 +355,8 @@ export async function POST(req: Request) {
         inline_keyboard: [
           [
             {
-              text: '✅ Ruxsat (30 kun)',
-              callback_data: `approve:${student.id}:30`,
+              text: '✅ Ruxsat (1 kun)',
+              callback_data: `approve:${student.id}:1`,
             },
             {
               text: '✅ Ruxsat (7 kun)',
@@ -364,6 +364,20 @@ export async function POST(req: Request) {
             },
           ],
           [
+            {
+              text: '✅ Ruxsat (30 kun)',
+              callback_data: `approve:${student.id}:30`,
+            },
+            {
+              text: '✅ Ruxsat (3 oy)',
+              callback_data: `approve:${student.id}:90`,
+            },
+          ],
+          [
+            {
+              text: '✅ Ruxsat (4 oy)',
+              callback_data: `approve:${student.id}:120`,
+            },
             {
               text: '❌ Rad etish',
               callback_data: `reject:${student.id}:0`,
